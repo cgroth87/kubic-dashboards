@@ -160,6 +160,7 @@ const FOOTER = "KUBIC TRANSPORT  |  11 Leader Street, Truganina VIC 3029  |  bdm
 const TERMS = [
   ["Requirements:", " Please communicate any delays after 30mins waiting. Please ensure you check the freight weight and do not overload, correctly restrain your load with correct distribution over the axles, always wear PPE, safe driving procedures to be adhered to and fatigue management plan to be completed."],
   ["Fatigue & schedule:", " This job has been scheduled to be completed within legal work and rest hours. Do not speed or drive while fatigued to meet a timeslot. If the schedule cannot be met safely, stop and call Kubic so the delivery can be re-timed."],
+  ["Fuel cost recovery:", " This rate has been set at the current market rate for the lane and includes recovery of the increase in diesel cost since 6 March 2026 under the Road Transport Contractual Chain Order \u2013 Fuel Cost Recovery \u2013 2026 (QMS-045). If you consider the rate does not recover your increased fuel cost, tell Kubic before the load runs."],
   ["Futiles & Fees:", " Load Rate is agreed to upon receival of this Kubic Load order. Kubic Transport will not be liable for extra fees, demurrage, surcharges or futiles, unless explicitly authorized by Kubic Transport Management."],
   ["Payment terms:", " 30 Days from received invoice and complete signed PODs including pallet dockets. If no paperwork is provided to the carrier, then the driver should ask to have a Runsheet signed/Manual docket as a POD."],
   ["", "PLEASE QUOTE THE ABOVE KUBIC LOAD ORDER ON INVOICE. No payments will be made unless a signed POD and all accompanying paperwork is provided."],
@@ -451,6 +452,7 @@ async function buildLoadSheetPdf(job, logoPng, guidePdfs) {
         { label: "Vehicle:", value: job.vehicle },
         { label: "Carrier:", value: job.carrier },
         { label: "Rate:", value: job.rate, style: "bold" },
+        ...(job.aip ? [{ label: "Fuel ref:", value: `AIP national terminal gate diesel, week of load: ${job.aip}/L (benchmark 6 Mar 2026). Rate includes fuel cost recovery \u2014 see terms.` }] : []),
         instructionRow
       ] }
     ], title);
@@ -525,7 +527,7 @@ const snapBase = () => { base = {sites:new Set(D.sites.map(s => s.id)), sheets:n
 const clearTouched = () => { touched.users.clear(); touched.usersGone.clear(); touched.sitesGone.clear(); touched.sheetsGone.clear(); touched.guidesGone.clear(); touched.token = false; };
 
 const emptyStop = () => ({siteId:"", company:"", title:"", suburb:"", address:"", contact:"", date:"", time:""});
-const emptyForm = () => ({pickups:[emptyStop()], deliveries:[emptyStop()], vehicle:"", carrier:"", rate:"", quantity:"", reference:"", instructions:"", highlight:true, compliance:false, schedule:false, noGuides:false, extraGuides:[]});
+const emptyForm = () => ({pickups:[emptyStop()], deliveries:[emptyStop()], vehicle:"", carrier:"", rate:"", aip:"", quantity:"", reference:"", instructions:"", highlight:true, compliance:false, schedule:false, noGuides:false, extraGuides:[]});
 let F = emptyForm();            // the load sheet being built
 let formErr = "";
 let siteEdit = null;            // null | {id|null, ...fields}
@@ -788,14 +790,19 @@ function formatRate(raw) {
   if (!isNaN(n) && /^[$\d,.\s]+$/.test(t)) return "$" + n.toLocaleString("en-AU", {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}) + " + GST";
   return t;
 }
+function formatAip(raw) {
+  const t = String(raw || "").trim(); if (!t) return "";
+  const n = Number(t.replace(/[$\s]/g, ""));
+  return isNaN(n) ? t : "$" + n.toFixed(n * 100 % 1 ? 3 : 2);
+}
 function toJob(f, podOnly) {
   const stop = s => ({company:s.company.trim(), title:(s.title || "").trim() || undefined, suburb:s.suburb.trim(), address:s.address.trim(), contact:(s.contact || "").trim() || undefined, date:s.date, time:s.time.trim()});
-  return {pickups:f.pickups.map(stop), deliveries:f.deliveries.map(stop), vehicle:f.vehicle.trim(), carrier:f.carrier.trim(), rate:formatRate(f.rate),
+  return {pickups:f.pickups.map(stop), deliveries:f.deliveries.map(stop), vehicle:f.vehicle.trim(), carrier:f.carrier.trim(), rate:formatRate(f.rate), aip:formatAip(f.aip) || undefined,
     quantity:f.quantity.trim() || undefined, reference:f.reference.trim() || undefined, instructions:lines(f.instructions), highlight:!!f.highlight, podOnly:!!podOnly, checks:{compliance:!!f.compliance, schedule:!!f.schedule}, guides:f.noGuides || podOnly ? undefined : formGuides(f).map(g => g.id)};
 }
 function fromJob(job) {
   const stop = s => ({siteId:"", company:s.company || "", title:s.title || "", suburb:s.suburb || "", address:s.address || "", contact:s.contact || "", date:s.date || "", time:s.time || ""});
-  return {pickups:(job.pickups || []).map(stop), deliveries:(job.deliveries || []).map(stop), vehicle:job.vehicle || "", carrier:job.carrier || "", rate:job.rate || "",
+  return {pickups:(job.pickups || []).map(stop), deliveries:(job.deliveries || []).map(stop), vehicle:job.vehicle || "", carrier:job.carrier || "", rate:job.rate || "", aip:job.aip || "",
     quantity:job.quantity || "", reference:job.reference || "", instructions:(job.instructions || []).join("\n"), highlight:!!job.highlight, compliance:false, schedule:false, noGuides:false, extraGuides:(job.guides || []).slice()};
 }
 /** Things worth a second look before the sheet goes to a carrier. None of them stop the download. */
@@ -809,6 +816,7 @@ function checkList(f) {
     else if (firstPick && d.date === firstPick) out.push(`Delivery${n} is on the same day as the pick up — check that is right.`);
     if (!d.time.trim()) out.push(`Delivery${n} has no time.`); if (!d.address.trim()) out.push(`Delivery${n} has no street address.`); });
   if (!f.carrier.trim()) out.push("No carrier entered."); if (!f.rate.trim()) out.push("No rate entered.");
+  if (!f.aip.trim()) out.push("No AIP diesel price entered. The fuel reference line will not print; take this week's terminal gate price from the fuel levy tool (QMS-045).");
   if (!f.compliance) out.push("Carrier compliance not confirmed. Check the carrier's insurance and questionnaire are current in the Compliance Portal before booking (QMS-023).");
   if (!f.schedule) out.push("Schedule not confirmed. Check the job can be done within legal work and rest hours, including loading and waiting time (QMS-023).");
   f.pickups.concat(f.deliveries).forEach(s => { const site = D.sites.find(x => x.id === s.siteId); if (site && /not confirmed/i.test(site.notes || "")) out.push(`${site.company}: ${site.notes}`); });
@@ -873,6 +881,7 @@ function vNew() {
         <div><label for="f-vehicle">Vehicle</label><input id="f-vehicle" data-f="vehicle" list="dl-vehicles" value="${esc(F.vehicle)}" placeholder="B-Double 4.6m — 180m3"></div>
         <div><label for="f-carrier">Carrier</label><input id="f-carrier" data-f="carrier" list="dl-carriers" value="${esc(F.carrier)}" placeholder="Carrier name"></div>
         <div><label for="f-rate">Carrier rate, excluding GST</label><input id="f-rate" data-f="rate" value="${esc(F.rate)}" placeholder="3400"><div class="note" id="ratenote">${F.rate.trim() ? "Prints as " + esc(formatRate(F.rate)) : ""}</div></div>
+        <div><label for="f-aip">AIP terminal gate diesel this week, $/L (fuel levy tool)</label><input id="f-aip" data-f="aip" value="${esc(F.aip)}" placeholder="2.12"><div class="note">Prints a fuel reference line under the rate (QMS-045). Leave blank to print the terms paragraph only.</div></div>
       </div>
       <div style="margin-top:14px;display:grid;gap:8px">
         <label style="margin:0;display:flex;gap:8px;align-items:flex-start;cursor:pointer;color:var(--txt)"><input type="checkbox" id="f-compliance" ${F.compliance ? "checked" : ""} style="margin-top:3px"> <span>Carrier's insurance and questionnaire are current in the Compliance Portal</span></label>
