@@ -939,13 +939,30 @@ function historyRows() {
 function vHistory() {
   return `<div class="card"><input id="hq" aria-label="Search history" placeholder="Search by route, carrier, reference or who made it…" value="${esc(histQ)}" style="margin-bottom:12px">
     <div class="scroll"><table class="t"><thead><tr><th>Load</th><th>Pick up</th><th>Carrier</th><th>Created</th><th></th></tr></thead><tbody id="hrows">${historyRows()}</tbody></table></div>
-    <div class="row" style="margin-top:12px"><p class="mut small" style="margin:0">The most recent ${HISTORY_MAX} load sheets are kept.</p><span class="sp"></span><button class="btn sm" id="hcsv">Carriers used (CSV)</button></div>
-    <p class="mut small" style="margin:8px 0 0">The CSV lists each carrier with its number of loads and last pick up date. Import it on the Monthly Report page of the Compliance Portal.</p></div>`;
+    <div class="row" style="margin-top:12px"><p class="mut small" style="margin:0">The most recent ${HISTORY_MAX} load sheets are kept.</p><span class="sp"></span><button class="btn sm" id="himport">Import history</button><input type="file" id="hfile" accept=".json,application/json" hidden><button class="btn sm" id="hcsv">Carriers used (CSV)</button></div>
+    <p class="mut small" style="margin:8px 0 0">Import history adds load sheets made outside the generator from a history file, and skips any already here. The CSV lists each carrier with its number of loads and last pick up date. Import it on the Monthly Report page of the Compliance Portal.</p></div>`;
 }
 function bHistory() {
   $("#hq").oninput = e => { histQ = e.target.value; $("#hrows").innerHTML = historyRows(); };
   $("#hcsv").onclick = () => { const csv = carriersCsv(); if (!csv) return toast("No carriers in the history yet");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], {type:"text/csv"})); a.download = "kubic-carriers-used-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  $("#himport").onclick = () => $("#hfile").click();
+  $("#hfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    let list; try { list = JSON.parse(await f.text()); if (!Array.isArray(list)) throw 0; } catch (x) { return toast("That file is not a load sheet history file"); }
+    const okStop = s => s && String(s.company || "").trim() && String(s.address || "").trim();
+    const key = s => [s.file || "", (s.job.pickups[0] || {}).date || "", s.title || ""].join("|").toLowerCase();
+    const have = new Set(D.sheets.map(key)); let n = 0, bad = 0;
+    for (const s of list) {
+      const job = s && s.job;
+      if (!job || !Array.isArray(job.pickups) || !Array.isArray(job.deliveries) || !job.pickups.length || !job.deliveries.length || !job.pickups.every(okStop) || !job.deliveries.every(okStop)) { bad++; continue; }
+      job.instructions = Array.isArray(job.instructions) ? job.instructions.map(String) : lines(job.instructions);
+      const rec = {id:uid(), at:/^\d{4}-\d\d-\d\dT/.test(s.at || "") ? s.at : now(), by:String(s.by || me.name || me.u), title:String(s.title || LoadSheetPdf.routeTitle(job)), file:String(s.file || LoadSheetPdf.loadSheetFileName(job)), job};
+      if (have.has(key(rec))) continue; have.add(key(rec)); D.sheets.push(rec); n++;
+    }
+    if (!n) return toast(bad ? "Nothing imported — the file had no usable load sheets" : "Nothing new to import — those load sheets are already in history");
+    D.sheets = D.sheets.sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, HISTORY_MAX);
+    await save("Load sheet history imported"); toast(n + (n === 1 ? " load sheet" : " load sheets") + " added to history" + (bad ? " (" + bad + " skipped)" : ""));
+  };
   $("#main").onclick = async e => { const b = e.target.closest("[data-act]"); if (!b) return; const s = D.sheets.find(x => x.id === b.closest("tr").dataset.id); if (!s) return;
     if (b.dataset.act === "dl") { try { downloadPdf(await LoadSheetPdf.buildLoadSheetPdf(s.job, pdfLogo(), await guideBytes(s.job.guides)), s.file || LoadSheetPdf.loadSheetFileName(s.job)); } catch (x) { toast(/restraint guide/.test(x && x.message || "") ? "Could not rebuild that PDF: " + x.message : "Could not rebuild that PDF"); } }
     if (b.dataset.act === "copy") { F = fromJob(s.job); formErr = ""; view = "new"; render(); window.scrollTo(0, 0); toast("Copied into a new load sheet — update the dates and reference"); }
