@@ -369,7 +369,7 @@ async function loadAll(){
     buildPeriodSelect();refreshMS();update(true);
     const nowT=new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
     $('lastUpd').textContent='Live · updated '+nowT+' · '+fmtN(ALL.length)+' loads';
-    $('sideFoot').innerHTML='Data to '+MAXD.toLocaleDateString('en-AU')+'<br>'+fmtN(ALL.length)+' loads · '+uniq(ALL.map(r=>r.ck)).length+' customers';
+    $('sideFoot').innerHTML='Dashboard v2.2<br>Data to '+MAXD.toLocaleDateString('en-AU')+'<br>'+fmtN(ALL.length)+' loads · '+uniq(ALL.map(r=>r.ck)).length+' customers';
   }catch(e){console.error(e);$('lastUpd').textContent='Load failed — '+e.message}
   $('load').classList.add('hide')}
 
@@ -927,10 +927,11 @@ function renderAccount(seg){
   const lim=addDays(asAt(),1),all=ALL.filter(r=>r.seg===seg&&(S.inc||r.date<lim));
   if(!all.length){el.innerHTML='<div class="empty">No loads are classified to '+name+' yet. Use <a href="#" onclick="event.preventDefault();switchTab(\'classify\')" style="color:var(--accent)">Classification</a> to assign customers.</div>';return}
   const years=uniq(ALL.map(r=>yearOf(r.date))).sort((a,b)=>b-a),cy=yearOf(asAt());
-  let ys=ST.acc[seg];if(!ys||ST.accFy!==S.fy){ys=ST.acc[seg]='y:'+cy;ST.accFy=S.fy}
+  let ys=ST.acc[seg];const okY=ys==='all'||(ys&&years.indexOf(+ys.slice(2))>-1);if(!okY||ST['accFy'+seg]!==S.fy){ys=ST.acc[seg]='y:'+cy;ST['accFy'+seg]=S.fy}
   const isAll=ys==='all',y=isAll?null:+ys.slice(2);
   const [yf,yt]=isAll?[all[0].date,lim]:yRange(y),to=yt>lim?lim:yt;
   const rows=all.filter(r=>r.date>=yf&&r.date<to),prevRows=isAll?[]:all.filter(r=>r.date>=addMonths(yf,-12)&&r.date<addMonths(to,-12));
+  if(!rows.length){el.innerHTML='<div class="empty">No '+name+' loads in '+yLab(y)+'. Pick another year: <select class="sel" onchange="ST.acc[\''+seg+'\']=this.value;DIRTY.'+seg.toLowerCase()+'=true;renderTab(\''+seg.toLowerCase()+'\')"><option value="all">All time</option>'+years.map(v=>'<option value="y:'+v+'">'+yLab(v)+'</option>').join('')+'</select></div>';return}
   const con=rows.filter(r=>r.ctype==='Contracted'),adh=rows.filter(r=>r.ctype!=='Contracted');
   const T=tot(rows),C=tot(con),A=tot(adh),Pt=prevRows.length?tot(prevRows):null,co=tot(BASE_ALL(yf,to));
   const share=div(T.rev,co.rev),tg=SET.targetMargin;
