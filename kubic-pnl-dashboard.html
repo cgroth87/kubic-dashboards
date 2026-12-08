@@ -369,7 +369,7 @@ async function loadAll(){
     buildPeriodSelect();refreshMS();update(true);
     const nowT=new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
     $('lastUpd').textContent='Live · updated '+nowT+' · '+fmtN(ALL.length)+' loads';
-    $('sideFoot').innerHTML='Dashboard v2.2<br>Data to '+MAXD.toLocaleDateString('en-AU')+'<br>'+fmtN(ALL.length)+' loads · '+uniq(ALL.map(r=>r.ck)).length+' customers';
+    $('sideFoot').innerHTML='Dashboard v2.3<br>Data to '+MAXD.toLocaleDateString('en-AU')+'<br>'+fmtN(ALL.length)+' loads · '+uniq(ALL.map(r=>r.ck)).length+' customers';
   }catch(e){console.error(e);$('lastUpd').textContent='Load failed — '+e.message}
   $('load').classList.add('hide')}
 
@@ -544,7 +544,7 @@ function withShare(list,totalRev){list.forEach(a=>a.share=div(a.rev,totalRev));r
 
 /* tabs */
 const R={}; // renderers
-const TITLES={overview:['Overview','Headline performance for the selected period'],pnl:['P&L Statement','Monthly profit & loss by financial / calendar year'],compare:['Compare Periods','Quarter vs quarter, and vs the same quarter last year'],
+const TITLES={overview:['Overview','Headline performance for the selected period'],pnl:['P&L Statement','Monthly profit & loss by financial / calendar year'],compare:['Compare Periods','Month, quarter or year vs the previous period and vs the same period last year'],
   allocators:['Allocators','Who is booking the work, at what margin, for which customers and carriers'],customers:['Customers','Revenue, margin and engagement by customer'],carriers:['Carriers','Cost, margin impact and utilisation by carrier'],lanes:['Lanes','Profitability by pick-up → delivery state'],
   csr:['CSR','Contracted vs ad hoc performance'],fiorelli:['Fiorelli','Contracted / perm vs ad hoc performance'],bi:['BI Analyst','Risks, opportunities and recommended actions'],classify:['Classification','Confirm which customers are CSR / Fiorelli, and which loads are contracted vs ad hoc']};
 function switchTab(t){S.tab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+t));
@@ -650,14 +650,17 @@ function pnlCSV(){const[head,mo,cells,defs,T,Pp,y]=ST.pnlCSV;const out=[[yLab(y)
 function periodList(type){
   const end=addDays(asAt(),1),out=[];
   if(type==='y'){uniq(ALL.map(r=>yearOf(r.date))).sort((a,b)=>b-a).forEach(y=>out.push({key:''+y,y,label:yLab(y)}))}
+  else if(type==='m'){const seen=new Set();ALL.forEach(r=>{const d=r.date,y=d.getFullYear(),m=d.getMonth(),k=y+'-'+m;if(!seen.has(k)&&new Date(y,m,1)<end){seen.add(k);out.push({key:k,y,m,label:MON[m]+' '+y})}});out.sort((a,b)=>b.y-a.y||b.m-a.m)}
   else{const seen=new Set();ALL.forEach(r=>{const y=yearOf(r.date),q=qOf(r.date),k=y+'-'+q;if(!seen.has(k)&&qRange(y,q)[0]<end){seen.add(k);out.push({key:k,y,q,label:qLab(y,q)})}});
     out.sort((a,b)=>b.y-a.y||b.q-a.q)}
   return out}
 function pspec(type,key){
   if(type==='y'){const y=+key,[f,t]=yRange(y);return{key,from:f,to:t,label:yLab(y),y}}
+  if(type==='m'){const[y,m]=key.split('-').map(Number);return{key,from:new Date(y,m,1),to:new Date(y,m+1,1),label:MON[m]+' '+y,y,m}}
   const[y,q]=key.split('-').map(Number),[f,t]=qRange(y,q);return{key,from:f,to:t,label:qLab(y,q),y,q}}
 function autoCmp(type,aKey){
   if(type==='y'){const y=+aKey;return{b:''+(y-1),c:''+(y-2)}}
+  if(type==='m'){const[y,m]=aKey.split('-').map(Number);return{b:(m===0?y-1:y)+'-'+(m===0?11:m-1),c:(y-1)+'-'+m}}
   const[y,q]=aKey.split('-').map(Number);const pq=q===1?4:q-1,py=q===1?y-1:y;return{b:py+'-'+pq,c:(y-1)+'-'+q}}
 R.compare=function(){
   const C=ST.cmp=ST.cmp||{};
@@ -670,8 +673,8 @@ R.compare=function(){
   const rows=x=>periodRows(BASE,x.from,x.to),ra=rows(A),rb=rows(B),rc=rows(Cc);
   const sa=periodStats(ra,A.from,A.to),sb=periodStats(rb,B.from,B.to),sc=periodStats(rc,Cc.from,Cc.to);
   const opt=(sel)=>list.map(x=>'<option value="'+x.key+'"'+(x.key===sel?' selected':'')+'>'+x.label+'</option>').join('');
-  const cmpL=C.type==='y'?['Prior year','Two years ago']:['Previous quarter','Same quarter last year'];
-  let h='<div class="card" style="margin-bottom:14px"><div class="card-h" style="align-items:center;gap:14px"><div class="seg"><button class="'+(C.type==='q'?'on':'')+'" onclick="cmpSet(\'type\',\'q\')">Quarters</button><button class="'+(C.type==='y'?'on':'')+'" onclick="cmpSet(\'type\',\'y\')">Whole years</button></div>'+
+  const cmpL=C.type==='y'?['Prior year','Two years ago']:C.type==='m'?['Previous month','Same month last year']:['Previous quarter','Same quarter last year'];const nn=C.type==='y'?'year':C.type==='m'?'month':'quarter';
+  let h='<div class="card" style="margin-bottom:14px"><div class="card-h" style="align-items:center;gap:14px"><div class="seg"><button class="'+(C.type==='m'?'on':'')+'" onclick="cmpSet(\'type\',\'m\')">Months</button><button class="'+(C.type==='q'?'on':'')+'" onclick="cmpSet(\'type\',\'q\')">Quarters</button><button class="'+(C.type==='y'?'on':'')+'" onclick="cmpSet(\'type\',\'y\')">Whole years</button></div>'+
    '<label class="small muted">Period <select class="sel" onchange="cmpSet(\'a\',this.value)">'+opt(C.a)+'</select></label>'+
    '<label class="small muted">vs <select class="sel" onchange="cmpSet(\'b\',this.value)">'+opt(C.b)+'</select></label>'+
    '<label class="small muted">and <select class="sel" onchange="cmpSet(\'c\',this.value)">'+opt(C.c)+'</select></label>'+
@@ -685,22 +688,23 @@ R.compare=function(){
   M.forEach(m=>{const[l,k,f,kind,upGood]=m;tb+='<tr><td>'+l+'</td><td style="font-weight:700">'+f(sa[k])+'</td><td>'+f(sb[k])+'</td><td>'+(kind?dHtml(sa[k],sb[k],kind,'',upGood!==false):'')+'</td><td>'+f(sc[k])+'</td><td>'+(kind?dHtml(sa[k],sc[k],kind,'',upGood!==false):'')+'</td></tr>'});
   tb+='</tbody></table></div>';
   h+='<div class="card" style="margin-bottom:14px"><h3>Side by side</h3><div class="sub">Green = better, red = worse (cost rising is shown red)</div>'+tb+'</div>';
-  h+='<div class="grid g2"><div class="card"><h3>Month by month through the period</h3><div class="sub">Revenue in month 1 / 2 / 3 of each period</div>'+legend([[A.label,'var(--s1)'],[B.label,'var(--s2)'],[Cc.label,'var(--s3)']])+cbox('cpC1')+'</div>'+
-     '<div class="card"><h3>Last 8 '+(C.type==='y'?'years':'quarters')+'</h3><div class="sub">Revenue and profit — the trend behind the comparison</div>'+legend([['Revenue','var(--s1)'],['Profit','var(--s3)']])+cbox('cpC2')+'</div></div>';
-  h+='<div class="grid g2"><div class="card"><h3>Margin trend</h3><div class="sub">Same '+(C.type==='y'?'years':'quarters')+', margin %</div>'+legend([['Margin','var(--s1)'],['Target','var(--ink-3)']])+cbox('cpC3')+'</div>'+
-     '<div class="card"><h3>Year-on-year growth</h3><div class="sub">Revenue and profit growth vs the same '+(C.type==='y'?'year':'quarter')+' a year earlier</div>'+legend([['Revenue growth','var(--s1)'],['Profit growth','var(--s3)']])+cbox('cpC4')+'</div></div>';
+  h+='<div class="grid g2"><div class="card"><h3>'+(C.type==='m'?'Week by week through the month':'Month by month through the period')+'</h3><div class="sub">'+(C.type==='m'?'Revenue in days 1–7 / 8–14 / 15–21 / 22–end of each month':'Revenue in month 1 / 2 / 3 of each period')+'</div>'+legend([[A.label,'var(--s1)'],[B.label,'var(--s2)'],[Cc.label,'var(--s3)']])+cbox('cpC1')+'</div>'+
+     '<div class="card"><h3>Last 8 '+nn+'s</h3><div class="sub">Revenue and profit — the trend behind the comparison</div>'+legend([['Revenue','var(--s1)'],['Profit','var(--s3)']])+cbox('cpC2')+'</div></div>';
+  h+='<div class="grid g2"><div class="card"><h3>Margin trend</h3><div class="sub">Same '+nn+'s, margin %</div>'+legend([['Margin','var(--s1)'],['Target','var(--ink-3)']])+cbox('cpC3')+'</div>'+
+     '<div class="card"><h3>Year-on-year growth</h3><div class="sub">Revenue and profit growth vs the same '+nn+' a year earlier</div>'+legend([['Revenue growth','var(--s1)'],['Profit growth','var(--s3)']])+cbox('cpC4')+'</div></div>';
   h+='<div class="card"><div class="card-h"><div style="flex:1"><h3>What drove the change</h3><div class="sub">Biggest movers in profit between '+A.label+' and the comparison period</div></div>'+
     '<select class="sel" onchange="cmpSet(\'dim\',this.value)">'+[['customer','by Customer'],['carrier','by Carrier'],['lane','by Lane'],['allocator','by Allocator'],['seg','by Account'],['vc','by Vehicle']].map(d=>'<option value="'+d[0]+'"'+(C.dim===d[0]||(!C.dim&&d[0]==='customer')?' selected':'')+'>'+d[1]+'</option>').join('')+'</select>'+
     '<select class="sel" onchange="cmpSet(\'vs\',this.value)"><option value="b"'+(C.vs!=='c'?' selected':'')+'>vs '+B.label+'</option><option value="c"'+(C.vs==='c'?' selected':'')+'>vs '+Cc.label+'</option></select></div><div id="cpDrv"></div></div>';
   $('tab-compare').innerHTML=h;
   // charts
   const mAt=(sp)=>[0,1,2].map(i=>{const f=new Date(sp.from.getFullYear(),sp.from.getMonth()+i,1),t=new Date(f.getFullYear(),f.getMonth()+1,1);return sum(periodRows(BASE,f,t<=sp.to?t:sp.to),r=>r.rev)});
-  if(C.type==='q'){barChart('cpC1',['Month 1','Month 2','Month 3'],[{label:A.label,data:mAt(A),color:'var(--s1)'},{label:B.label,data:mAt(B),color:'var(--s2)'},{label:Cc.label,data:mAt(Cc),color:'var(--s3)'}])}
+  if(C.type==='m'){const wk=sp=>[0,1,2,3].map(i=>{const f=new Date(sp.from.getFullYear(),sp.from.getMonth(),1+i*7),t=i===3?sp.to:new Date(sp.from.getFullYear(),sp.from.getMonth(),8+i*7);return f>=sp.to?0:sum(periodRows(BASE,f,t<=sp.to?t:sp.to),r=>r.rev)});barChart('cpC1',['Days 1–7','Days 8–14','Days 15–21','Day 22–end'],[{label:A.label,data:wk(A),color:'var(--s1)'},{label:B.label,data:wk(B),color:'var(--s2)'},{label:Cc.label,data:wk(Cc),color:'var(--s3)'}])}
+  else if(C.type==='q'){barChart('cpC1',['Month 1','Month 2','Month 3'],[{label:A.label,data:mAt(A),color:'var(--s1)'},{label:B.label,data:mAt(B),color:'var(--s2)'},{label:Cc.label,data:mAt(Cc),color:'var(--s3)'}])}
   else{const mo=monthOrder();const f=sp=>mo.map(m=>sum(periodRows(BASE,sp.from,sp.to).filter(r=>r.m===m),r=>r.rev));barChart('cpC1',mo.map(m=>MON[m]),[{label:A.label,data:f(A),color:'var(--s1)'},{label:B.label,data:f(B),color:'var(--s2)'},{label:Cc.label,data:f(Cc),color:'var(--s3)'}])}
   const idx=list.findIndex(x=>x.key===C.a),seq=list.slice(idx,idx+8).reverse(),seqS=seq.map(x=>{const sp=pspec(C.type,x.key);const rs=rows(sp);return{x,s:tot(rs),sp}});
   barChart('cpC2',seqS.map(o=>o.x.label),[{label:'Revenue',data:seqS.map(o=>o.s.rev),color:'var(--s1)'},{label:'Profit',data:seqS.map(o=>o.s.profit),color:'var(--s3)'}]);
   lineChart('cpC3',seqS.map(o=>o.x.label),[{label:'Margin',data:seqS.map(o=>o.s.loads?o.s.margin:null),color:'var(--s1)'},{label:'Target',data:seqS.map(()=>SET.targetMargin),color:'var(--ink-3)',thin:true}],{fmt:v=>fmtP(v,1),zero:false});
-  const yo=seqS.map(o=>{const k=C.type==='y'?''+(o.x.y-1):(o.x.y-1)+'-'+o.x.q;const ps=tot(rows(pspec(C.type,k)));return{r:ps.rev?(o.s.rev-ps.rev)/ps.rev:null,p:ps.profit>0?(o.s.profit-ps.profit)/ps.profit:null}});
+  const yo=seqS.map(o=>{const k=C.type==='y'?''+(o.x.y-1):C.type==='m'?(o.x.y-1)+'-'+o.x.m:(o.x.y-1)+'-'+o.x.q;const ps=tot(rows(pspec(C.type,k)));return{r:ps.rev?(o.s.rev-ps.rev)/ps.rev:null,p:ps.profit>0?(o.s.profit-ps.profit)/ps.profit:null}});
   barChart('cpC4',seqS.map(o=>o.x.label),[{label:'Revenue growth',data:yo.map(o=>o.r),color:'var(--s1)'},{label:'Profit growth',data:yo.map(o=>o.p),color:'var(--s3)'}],{fmt:v=>fmtP(v,0),zero:true});
   // movers
   const dim=C.dim||'customer',cmpRows=C.vs==='c'?rc:rb,cmpL2=C.vs==='c'?Cc.label:B.label,kf={customer:r=>r.ck,carrier:r=>r.carrier,lane:r=>r.lane,allocator:r=>r.allocator,seg:r=>SEGS[r.seg].label,vc:r=>r.vc}[dim];
