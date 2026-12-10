@@ -152,17 +152,26 @@ function parseSheet(rows) {
     let w = Math.max(...rows2.map(r => { let n = r.length; while (n && !String(r[n - 1]).trim()) n--; return n; }));
     rows2 = rows2.map(r => { const x = r.slice(0, w).map(c => String(c).trim()); while (x.length < w) x.push(""); return x; });
     if (w < 2 || rows2.length < 1) { rows2.forEach(r => r.forEach(c => c && out.notes.push(c))); return; }
-    // header?
-    const r0 = rows2[0], filled = r0.filter(c => c).length, textual = r0.filter(c => c && !isNum(c)).length;
-    let hasHead = filled > 0 && textual >= Math.ceil(filled / 2) && (rows2.length === 1 || rows2[1].some(c => isNum(c) || c));
-    if (hasHead && rows2.length > 1) { // reject if row 0 looks like a data row of text pairs and row 1 has similar all-text shape... keep simple
-      const t1 = rows2[1].filter(c => c && !isNum(c)).length, f1 = rows2[1].filter(c => c).length;
-      if (textual === filled && t1 === f1 && f1 === filled && rows2.length > 2 && false) hasHead = false;
+    // header row: first row (of the first four) that is all text and is followed by a row with numbers; rows above are titles / a group header
+    const filledN = r => r.filter(c => c).length, numsN = r => r.filter(c => c && isNum(c)).length;
+    let h = -1;
+    for (let i = 0; i < Math.min(4, rows2.length - 1); i++) { if (filledN(rows2[i]) >= 2 && numsN(rows2[i]) === 0 && rows2[i + 1].some(c => c && isNum(c)) && (i === 0 || filledN(rows2[i - 1]) < filledN(rows2[i]))) { h = i; break; } }
+    if (h < 0) { const r0 = rows2[0], f = filledN(r0), tx = r0.filter(c => c && !isNum(c)).length; if (f > 0 && tx >= Math.ceil(f / 2) && (rows2.length === 1 || rows2[1].some(c => c))) h = 0; }
+    let cols, noteLines = [];
+    if (h < 0) cols = rows2[0].map((_, i) => "Column " + (i + 1));
+    else {
+      const hr = rows2[h]; cols = hr.slice();
+      if (h > 0) {
+        const g = rows2[h - 1], VEHY = /SEMI|B[- ]?DOUBLE|\bBD\b|FLAT|MEZZ|TAUT|SUBBIE|FULL SET|TRAILER/i; let grp = ""; const gf = [];
+        g.forEach((c, i) => { if (c) grp = VEHY.test(c) ? c : ""; gf[i] = grp; });
+        cols = hr.map((c, i) => c ? (gf[i] && !c.toUpperCase().includes(gf[i].toUpperCase().slice(0, 4)) ? c + " " + gf[i] : c) : (g[i] || ""));
+        g.forEach(c => { if (c && !VEHY.test(c)) noteLines.push(c); });
+        rows2.slice(0, h - 1).forEach(r => { const l = r.filter(Boolean).join(" · "); if (l) noteLines.unshift(l); });
+      }
     }
-    const cols = hasHead ? r0.map((c, i) => c || "") : r0.map((_, i) => "Column " + (i + 1));
-    const data = (hasHead ? rows2.slice(1) : rows2).filter(r => !blankRow(r));
-    if (!data.length) { r0.forEach(c => c && out.notes.push(c)); if (t || title) out.notes.push(t || title); title = ""; return; }
-    out.cards.push({id: nid(), title: t || title || "Rates", cols, rows: data, note: ""}); title = "";
+    const data = (h >= 0 ? rows2.slice(h + 1) : rows2).filter(r => !blankRow(r));
+    if (!data.length) { cols.forEach(c => c && out.notes.push(c)); if (t || title) out.notes.push(t || title); title = ""; return; }
+    out.cards.push({id: nid(), title: t || title || "Rates", cols, rows: data, note: noteLines.join(" — ")}); title = "";
   };
   blocks.forEach(b => {
     // remove leading empty columns
@@ -186,7 +195,8 @@ function parseSheet(rows) {
     segs.forEach(sg => { const prev = merged[merged.length - 1];
       const firstRow = b.find(r => r.slice(sg[0], sg[1]).some(c => String(c).trim())); const firstCell = firstRow ? String(firstRow.slice(sg[0], sg[1]).find(c => String(c).trim()) || "").trim() : "";
       const headTop = b[0].slice(sg[0], sg[1]).some(c => String(c).trim() && !isNum(c));
-      if (prev && !(headTop && !isNum(firstCell))) prev[1] = sg[1]; else merged.push(sg.slice()); });
+      const body = b.slice(1).map(r => String(r[sg[0]] || "").trim()).filter(Boolean), numFrac = body.length ? body.filter(isNum).length / body.length : 0;
+      if (prev && (!(headTop && !isNum(firstCell)) || numFrac >= 0.6)) prev[1] = sg[1]; else merged.push(sg.slice()); });
     merged.forEach((sg, k) => { const part = b.map(r => { const x = r.slice(sg[0], sg[1]); while (x.length < sg[1] - sg[0]) x.push(""); return x; }).filter(r => !blankRow(r)); if (part.length) pushTable(part, k === 0 ? t : ""); });
   });
   return out;
@@ -204,22 +214,25 @@ function parseExport(text) {
 
 /* ---- rate + lane understanding (used for finder / compare / checks) ---- */
 const ZONES = {SYD:"SYD", SYDNEY:"SYD", "SYDNEY METRO":"SYD", MEL:"MEL", MELB:"MEL", MELBOURNE:"MEL", "MELBOURNE METRO":"MEL", BNE:"BNE", BRISBANE:"BNE", "BRISBANE METRO":"BNE", ADL:"ADL", ADELAIDE:"ADL", "ADELAIDE METRO":"ADL", PER:"PER", PERTH:"PER", "PERTH METRO":"PER", CBR:"CBR", CANBERRA:"CBR", NEWCASTLE:"NTL", NEWC:"NTL"};
+const SUBURBS = {SYD:["INGLEBURN","WETHERILL PARK","SMITHFIELD","MINTO","BRINGELLY","SCHOFIELDS","PRESTONS","ERSKINE PARK"], MEL:["DANDENONG","TRUGANINA","LAVERTON","HALLAM","SOMERTON","TULLAMARINE","YARRAVILLE","THOMASTOWN","DANDENONG SOUTH","CAMPBELLFIELD"], BNE:["BRENDALE","EAGLE FARM","ACACIA RIDGE","YATALA","RICHLANDS","ARCHERFIELD","COOPERS PLAINS","HEATHWOOD"], ADL:["GEPPS CROSS","WINGFIELD","SALISBURY","GILLMAN","LONSDALE","GOLDEN GROVE"], PER:["CANNING VALE","KEWDALE","WELSHPOOL"]};
+Object.keys(SUBURBS).forEach(h => SUBURBS[h].forEach(x => { ZONES[x] = h; }));
 const HUBS = ["SYD", "MEL", "BNE", "ADL", "PER"];
 const zoneOf = s => { const u = String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return ZONES[u] || ZONES[u.replace(/ METRO$/, "")] || u; };
 function parseRate(s) { const t = String(s || "").replace(/[\s$,]/g, "").replace(/\++$/, "").replace(/\+$/, ""); return /^\d+(\.\d+)?$/.test(t) ? +t : null; }
-function vehKey(h) { const u = String(h || "").toUpperCase(); if (/B[\s-]?DOUBLE|BDOUBLE|(^|[^A-Z])BD([^A-Z]|$)/.test(u)) return "B-DOUBLE"; if (/SEMI|SINGLE/.test(u)) return "SEMI"; return null; }
+function vehKey(h) { const u = String(h || "").toUpperCase(); if (/B[\s-]?DOUBLE|BDOUBLE|(^|[^A-Z])BD([^A-Z]|$)|FULL SET/.test(u)) return "B-DOUBLE"; if (/SEMI|SINGLE|SUBBIE|B[\s-]?TRAILER/.test(u)) return "SEMI"; return null; }
 const hdrFrom = h => /sender|pick ?up|origin|from|source|^ex\b|^lane \(ex/i.test(h);
 const hdrTo = h => /receiver|deliver|destination|^to$|^dest/i.test(h);
 const LANE_RX = /([A-Za-z]{2,}(?: [A-Za-z]+)?)\s*(?:>|\bto\b)\s*([A-Za-z]{2,}(?: [A-Za-z]+)?)/i;
-function laneFromText(s) { const m = String(s || "").match(/\b([A-Za-z]{2,})\s*>\s*([A-Za-z]{2,})/) || String(s || "").match(/\b(NSW|VIC|QLD|SA|WA|NT|TAS|ACT)\s+TO\s+(NSW|VIC|QLD|SA|WA|NT|TAS|ACT)\b/i); return m ? [zoneOf(m[1]), zoneOf(m[2])] : null; }
+function laneFromText(s) { const m = String(s || "").match(/\b([A-Za-z]{2,})\s*-?>\s*([A-Za-z]{2,})/) || String(s || "").match(/\b(NSW|VIC|QLD|SA|WA|NT|TAS|ACT)\s+TO\s+(NSW|VIC|QLD|SA|WA|NT|TAS|ACT)\b/i); return m ? [zoneOf(m[1]), zoneOf(m[2])] : null; }
 function cardLanes(cust, card) {
   const cols = card.cols.map(c => String(c || "")); const recs = [];
   const fixedFrom = (cols[0].match(/^(.+?)\s+to:?$/i) || [])[1];
   let fi = cols.findIndex(hdrFrom), ti = cols.findIndex(hdrTo);
   if (fi === ti) { fi = -1; ti = -1; }
   const li = cols.findIndex(c => /^lane\b/i.test(c) || /\blane$/i.test(c) || /^lane \//i.test(c));
-  const rateI = cols.findIndex(c => /^rate\b/i.test(c)); const vehI = cols.findIndex(c => /^(description|vehicle|type|equipment)$/i.test(c));
-  const vehCols = cols.map((c, i) => [i, vehKey(c)]).filter(x => x[1] && x[0] !== fi && x[0] !== ti);
+  const rateI = cols.findIndex(c => /^(rate|cost)\b/i.test(c)); const vehI = cols.findIndex(c => /^(description|vehicle|type|equipment|load type|trailer type)$/i.test(c));
+  let vehCols = cols.map((c, i) => [i, vehKey(c)]).filter(x => x[1] && x[0] !== fi && x[0] !== ti);
+  if (vehCols.some(x => /\bBUY\b/i.test(cols[x[0]]))) vehCols = vehCols.filter(x => /\bBUY\b/i.test(cols[x[0]]));   // buy / sell side by side: keep what we pay
   card.rows.forEach((row, ri) => {
     let from = null, to = null;
     if (fixedFrom) { from = zoneOf(fixedFrom); to = zoneOf(row[0]); }
@@ -229,16 +242,16 @@ function cardLanes(cust, card) {
     }
     if (!from || !to) return;
     const rec = {cust: cust.name, custId: cust.id, card: card.title, cardId: card.id, ri, from, to, semi: null, bd: null, other: []};
-    if (vehI >= 0 && rateI >= 0 && vehKey(row[vehI])) { const v = vehKey(row[vehI]), r = parseRate(row[rateI]); if (r != null) { if (v === "SEMI") rec.semi = r; else rec.bd = r; } }
+    if (vehI >= 0 && rateI >= 0 && row[vehI]) { const v = vehKey(row[vehI]), r = parseRate(row[rateI]); if (r != null) { if (v === "SEMI") rec.semi = r; else if (v) rec.bd = r; else rec.other.push({h: [row[vehI], row[vehI + 1]].filter(x => x && !/^\$?[\d,.]+$/.test(x)).join(" "), v: r}); } }
     else vehCols.forEach(([i, v]) => { const r = parseRate(row[i]); if (r == null) return; if (v === "SEMI" && rec.semi == null) rec.semi = r; else if (v === "B-DOUBLE" && rec.bd == null) rec.bd = r; });
     const skip = new Set([fi, ti, li, 0, rateI, vehI, ...vehCols.map(x => x[0])]);
-    row.forEach((c, i) => { if (skip.has(i) || rec.other.length >= 4) return; const r = parseRate(c); if (r != null && cols[i] && !/^column \d+$/i.test(cols[i]) && !/transit|time|days|lead|%|fuel|distance|km/i.test(cols[i]) && !hdrFrom(cols[i]) && !hdrTo(cols[i])) rec.other.push({h: cols[i], v: r}); });
+    row.forEach((c, i) => { if (skip.has(i) || rec.other.length >= 4) return; const r = parseRate(c); if (r != null && cols[i] && !/^column \d+$/i.test(cols[i]) && !/transit|time|days|lead|%|fuel|distance|km|post|code|zip|state/i.test(cols[i]) && !hdrFrom(cols[i]) && !hdrTo(cols[i])) rec.other.push({h: cols[i], v: r}); });
     if (rec.semi == null && rec.bd == null && !rec.other.length) return;
     recs.push(rec);
   });
   return recs;
 }
-function allLanes(customers) { const out = []; customers.forEach(c => c.cards.forEach(k => { try { out.push(...cardLanes(c, k)); } catch (e) {} })); return out; }
+function allLanes(customers, side) { const out = []; customers.forEach(c => c.cards.forEach(k => { try { cardLanes(c, k).forEach(r => { r.side = side || "sell"; out.push(r); }); } catch (e) {} })); return out; }
 const laneKey = r => r.from + ">" + r.to;
 const med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 // rates far from the middle of everything else on the same lane/vehicle (typos, or a stale rate)
@@ -250,8 +263,9 @@ function outliers(recs) {
 }
 /* ===================== Core ===================== */
 const DEFAULT_REPO = {owner:"cgroth87", repo:"kubic-dashboards", branch:"main", path:"rate-portal-data.json"};
-const PBKDF2_ITER = 250000, VER = "1.0";
+const PBKDF2_ITER = 250000, VER = "1.1";
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const todayIso = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const fmtD = s => { if (!s) return "—"; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return d + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1] + " " + y; };
@@ -291,7 +305,7 @@ const can = what => me && me.role === "admin";
 const getTok = () => { try { return localStorage.getItem("krp_tok") || ""; } catch (e) { return ""; } };
 
 const STD_TERMS = ["All prices exclude GST", "All rates are exclusive of Fuel Levy", "Additional Drop - incur an additional fee & subject to approval", "BD Splitting Trailer - incur an additional fee & subject to approval", "Hold Overs (24 Hours) - incur a $500+ fee", "2 hours free time applicable to both SEMI/BDOUBLE load/unload", "Demurrage applied thereafter in 15min increments at - SEMI $100p/h / BDOUBLES $130+ p/h", "Cancellations of load must be communicated at least 12 hours prior to scheduled time of collection, in which case the full trip cost will be charged out as a futile charge, unless the vehicle secures an alternate load and its work schedule is not compromised"];
-function seedData() { return {v:1, customers:[], log:[], settings:{company:"Kubic Transport PTY LTD", abn:"ABN 78 613 309 489", address:"11 Leader Street, Truganina VIC 3029", web:"www.kubic.com.au", email:"bdm@kubic.com.au", phone:"0428 279 523", stdTerms:STD_TERMS.slice(), reviewMonths:12}}; }
+function seedData() { return {v:1, customers:[], suppliers:[], log:[], settings:{company:"Kubic Transport PTY LTD", abn:"ABN 78 613 309 489", address:"11 Leader Street, Truganina VIC 3029", web:"www.kubic.com.au", email:"bdm@kubic.com.au", phone:"0428 279 523", stdTerms:STD_TERMS.slice(), reviewMonths:12}}; }
 function logit(msg) { D.log = D.log || []; D.log.unshift({t:new Date().toISOString(), by:me ? (me.name || me.u) : "", msg}); if (D.log.length > 400) D.log.length = 400; }
 
 /* ---- GitHub storage ---- */
@@ -312,7 +326,7 @@ async function pushRemote(token, message) {
 }
 let saveErr = null;
 async function save(message) {
-  if (touched.size) { const names = [...touched].map(id => (D.customers.find(c => c.id === id) || {}).name).filter(Boolean); if (names.length) logit("Edited " + names.slice(0, 4).join(", ") + (names.length > 4 ? " +" + (names.length - 4) + " more" : "")); touched.clear(); }
+  if (touched.size) { const names = [...touched].map(id => (D.customers.concat(D.suppliers).find(c => c.id === id) || {}).name).filter(Boolean); if (names.length) logit("Edited " + names.slice(0, 4).join(", ") + (names.length > 4 ? " +" + (names.length - 4) + " more" : "")); touched.clear(); }
   file.rev = (file.rev || 0) + 1; file.savedAt = new Date().toISOString(); file.savedBy = me.name || me.u;
   file.box = await seal(await aesKey(keyRaw), enc.encode(JSON.stringify(D)));
   localStorage.setItem("krp_file", JSON.stringify(file)); dirty = false;
@@ -403,13 +417,13 @@ async function setPassword(rec, pw, mustChange) { const n = await makeUser(rec.u
 function startSession() { sessionStorage.setItem("krp_sess", JSON.stringify({u:me.u, k:b64(keyRaw)})); }
 function signOut() { if (dirty && !confirm("You have unsaved changes. Sign out anyway?")) return; dirty = false; sessionStorage.removeItem("krp_sess"); location.reload(); }
 function enter() {
-  const def = seedData(); D.settings = Object.assign(def.settings, D.settings || {}); D.customers = D.customers || []; D.log = D.log || [];
-  D.customers.forEach(c => { c.cards = c.cards || []; c.terms = c.terms || []; c.tags = c.tags || ""; c.status = c.status || "active"; });
+  const def = seedData(); D.settings = Object.assign(def.settings, D.settings || {}); D.customers = D.customers || []; D.suppliers = D.suppliers || []; D.log = D.log || [];
+  D.customers.concat(D.suppliers).forEach(c => { c.cards = c.cards || []; c.terms = c.terms || []; c.tags = c.tags || ""; c.status = c.status || "active"; });
   $("#auth").style.display = "none"; $("#app").style.display = "grid"; bindShell(); render();
 }
 
 /* ---- shell ---- */
-const NAV = [["home","Home","◧"],["customers","Customers","▣"],["finder","Lane finder","⌕"],["compare","Compare lanes","⇄"],["users","Users & account","☺"],["settings","Settings","⚙",true]];
+const NAV = [["home","Home","◧"],["customers","Customers","▣"],["suppliers","Suppliers","⛟"],["finder","Lane finder","⌕"],["compare","Compare lanes","⇄"],["users","Users & account","☺"],["settings","Settings","⚙",true]];
 function bindShell() {
   $("#nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { view = b.dataset.v; render(); window.scrollTo(0, 0); } };
   $("#savebtn").onclick = () => save(); $("#dlbtn").onclick = downloadFile;
@@ -417,7 +431,7 @@ function bindShell() {
   $("#themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 }
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem("krp_theme", t); $("#themeBtn").textContent = t === "dark" ? "☀ Light" : "☾ Dark"; }
-const TITLES = {home:["Home","Overview, what needs attention and where rates sit against the market"], customers:["Customers","Rates, lanes, notes and terms for each customer"], finder:["Lane finder","Search every customer's rates by lane, vehicle or any word"], compare:["Compare lanes","See what each customer pays on the same lane"], users:["Users & account","Your password and who can sign in"], settings:["Settings","Sharing, import / export, standard terms and the activity log"]};
+const TITLES = {home:["Home","Overview, what needs attention and where rates sit against the market"], customers:["Customers","Rates, lanes, notes and terms for each customer — what we charge"], suppliers:["Suppliers","What our carriers and suppliers charge us — rates, contacts and notes"], finder:["Lane finder","Search every customer's rates by lane, vehicle or any word"], compare:["Compare lanes","See what each customer pays on the same lane"], users:["Users & account","Your password and who can sign in"], settings:["Settings","Sharing, import / export, standard terms and the activity log"]};
 function render() {
   if (view === "settings" && !can()) view = "home";
   $("#nav").innerHTML = NAV.filter(n => !n[3] || can()).map(n => `<button class="nav-b ${view === n[0] ? "on" : ""}" data-v="${n[0]}"><span class="ic">${n[2]}</span>${n[1]}</button>`).join("");
@@ -426,16 +440,21 @@ function render() {
   $("#pageTitle").textContent = TITLES[view][0]; $("#pageSub").textContent = TITLES[view][1] + (file.savedAt ? " · last saved " + new Date(file.savedAt).toLocaleString("en-AU", {dateStyle:"medium", timeStyle:"short"}) + " by " + (file.savedBy || "") : "");
   $("#savebtn").style.display = can() ? "" : "none"; $("#savebtn").disabled = !dirty; $("#savebtn").textContent = dirty ? "Save changes" : "Saved";
   $("#dlbtn").style.display = unsynced && !dirty && can() ? "" : "none";
-  const fn = {home:vHome, customers:vCustomers, finder:vFinder, compare:vCompare, users:vUsers, settings:vSettings}[view];
+  KIND = view === "suppliers" ? "suppliers" : "customers"; vc = VC[KIND];
+  const fn = {home:vHome, customers:vCustomers, suppliers:vCustomers, finder:vFinder, compare:vCompare, users:vUsers, settings:vSettings}[view];
   const mn = $("#main"); mn.onclick = mn.oninput = mn.onchange = mn.onpaste = mn.onkeydown = null;
-  mn.innerHTML = fn(); const b = {home:bHome, customers:bCustomers, finder:bFinder, compare:bCompare, users:bUsers, settings:bSettings}[view]; b && b();
+  mn.innerHTML = fn(); const b = {home:bHome, customers:bCustomers, suppliers:bCustomers, finder:bFinder, compare:bCompare, users:bUsers, settings:bSettings}[view]; b && b();
 }
-const LANES = () => { if (!LANES.c || LANES.c.rev !== REV) LANES.c = {rev:REV, recs:allLanes(D.customers)}; return LANES.c.recs; };
-const openCust = id => { view = "customers"; vc.sel = id; render(); window.scrollTo(0, 0); };
+let KIND = "customers"; const VC = {customers:{sel:null, q:"", st:"active"}, suppliers:{sel:null, q:"", st:"active"}}; let vc = VC.customers;
+const coll = () => D[KIND], noun = () => KIND === "suppliers" ? "supplier" : "customer";
+const LANES = () => { if (!LANES.c || LANES.c.rev !== REV) LANES.c = {rev:REV, recs:allLanes(D.customers, "sell"), srecs:allLanes(D.suppliers, "buy")}; return LANES.c.recs; };
+const SLANES = () => { LANES(); return LANES.c.srecs; }, RECS = () => LANES().concat(SLANES());
+const ALLP = () => D.customers.concat(D.suppliers);
+const openCust = id => { KIND = D.suppliers.some(c => c.id === id) ? "suppliers" : "customers"; view = KIND; vc = VC[KIND]; vc.sel = id; render(); window.scrollTo(0, 0); };
 /* ===================== Shared bits ===================== */
 const VEH = {semi:"Semi", bd:"B-Double"};
 const reviewState = c => { if (!c.review) return {t:"No review date", cls:""}; const mo = (Date.now() - new Date(c.review + "T00:00:00").getTime()) / 2629800000; return mo > (D.settings.reviewMonths || 12) ? {t:"Review overdue · " + fmtD(c.review), cls:"bad"} : {t:"Reviewed " + fmtD(c.review), cls:"ok"}; };
-const custName = id => (D.customers.find(c => c.id === id) || {}).name || "";
+const custName = id => (D.customers.concat(D.suppliers).find(c => c.id === id) || {}).name || "";
 function groupMarket(recs) { const g = {}; recs.forEach(r => ["semi","bd"].forEach(v => { if (r[v] != null && HUBS.includes(r.from) && HUBS.includes(r.to)) (g[laneKey(r) + "|" + v] = g[laneKey(r) + "|" + v] || []).push(r); })); return g; }
 // rates sitting below the middle of the rest of the market on the same lane
 function opportunities(recs, onlyCust) {
@@ -449,39 +468,48 @@ const allByCust = recs => { const m = {}; recs.forEach(r => m[r.custId] = (m[r.c
 function sortTable(el, rows, cols, state) { /* tiny helper: cols = [{h, f(row), v(row), cls}] */ }
 
 /* ===================== Home ===================== */
+// buy v sell: what customers pay (median) against what suppliers charge us (cheapest and median), hub lanes only
+function buySell() {
+  const sell = groupMarket(LANES()), buy = groupMarket(SLANES()), out = [];
+  Object.keys(buy).forEach(k => { const sl = sell[k]; if (!sl || sl.length < 2) return; const [lane, v] = k.split("|"), bs = buy[k], bv = bs.map(r => r[v]), sm = med(sl.map(r => r[v])), bl = Math.min(...bv), bm = med(bv);
+    out.push({lane, v, veh:VEH[v], sellMed:sm, sellN:sl.length, buyLow:bl, buyMed:bm, buyN:bs.length, cheap:bs.find(r => r[v] === bl).cust, gm:sm - bl, gmPct:(sm - bl) / sm, gmMed:sm - bm, gmMedPct:(sm - bm) / sm}); });
+  return out;
+}
 function vHome() {
-  const recs = LANES(), outs = outliers(recs), cs = D.customers, act = cs.filter(c => c.status === "active");
-  const lc = allByCust(recs), noCards = cs.filter(c => !c.cards.length && c.status === "active"), over = cs.filter(c => reviewState(c).cls === "bad"), never = cs.filter(c => !c.review && c.status === "active");
+  const recs = LANES(), srecs = SLANES(), outs = outliers(recs), cs = D.customers, ss = D.suppliers, all = ALLP(), act = cs.filter(c => c.status === "active");
+  const lc = allByCust(recs), noCards = all.filter(c => !c.cards.length && c.status === "active"), over = all.filter(c => reviewState(c).cls === "bad"), never = all.filter(c => !c.review && c.status === "active");
   const opp = opportunities(recs).filter(o => o.pct <= -0.1 && o.value >= o.median * 0.55).sort((a, b) => b.gap - a.gap).slice(0, 12);
+  const bsr = buySell().sort((a, b) => a.gmPct - b.gmPct).slice(0, 12);
   const tile = (l, v, d) => `<div class="tile"><div class="l">${l}</div><div class="v num">${v}</div><div class="d">${d}</div></div>`;
-  let h = `<div class="grid g4">${tile("Customers", act.length, cs.length - act.length + " inactive / prospect")}${tile("Rate cards", cs.reduce((a, c) => a + c.cards.length, 0), "tables of rates, across all customers")}${tile("Lane rates", recs.length, Object.keys(lc).length + " customers with lane rates")}${tile("Reviews", over.length ? over.length + " overdue" : never.length + " not dated", over.length ? "past " + (D.settings.reviewMonths || 12) + " months" : "set a review date on each customer")}</div>`;
-  const att = [];
-  if (outs.length) att.push(`<div class="li"><span class="pill bad">Check</span><span><b>${outs.length} rate${outs.length > 1 ? "s" : ""} far from the market</b> on the same lane — likely typos or stale. ${outs.slice(0, 3).map(o => `<a data-open="${o.rec.custId}" style="cursor:pointer">${esc(o.rec.cust)}</a> ${o.lane.replace(">", "→")} ${o.veh} ${money(o.value)} (median ${money(o.median)})`).join("; ")}</span></div>`);
-  if (over.length) att.push(`<div class="li"><span class="pill bad">Review</span><span><b>${over.length} customer${over.length > 1 ? "s" : ""} overdue for a rate review</b>: ${over.slice(0, 5).map(c => `<a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a>`).join(", ")}</span></div>`);
-  if (never.length) att.push(`<div class="li"><span class="pill warn">Dates</span><span><b>${never.length} active customers have no review date.</b> Open a customer and press “Mark reviewed today” once its rates are confirmed current.</span></div>`);
-  if (noCards.length) att.push(`<div class="li"><span class="pill warn">Empty</span><span><b>${noCards.length} active customer${noCards.length > 1 ? "s" : ""} with no rates</b>: ${noCards.slice(0, 6).map(c => `<a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a>`).join(", ")}</span></div>`);
+  let h = `<div class="grid g4">${tile("Customers", act.length, ss.length + " suppliers · " + (cs.length - act.length) + " inactive / prospect")}${tile("Rate cards", all.reduce((a, c) => a + c.cards.length, 0), "tables of rates, customers and suppliers")}${tile("Lane rates", recs.length + srecs.length, recs.length + " sell (customers) · " + srecs.length + " buy (suppliers)")}${tile("Reviews", over.length ? over.length + " overdue" : never.length + " not dated", over.length ? "past " + (D.settings.reviewMonths || 12) + " months" : "set a review date on each customer / supplier")}</div>`;
+  const nm = c => `<a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a>`, att = [];
+  if (outs.length) att.push(`<div class="li"><span class="pill bad">Check</span><span><b>${outs.length} customer rate${outs.length > 1 ? "s" : ""} far from the market</b> on the same lane — likely typos or stale. ${outs.slice(0, 3).map(o => `<a data-open="${o.rec.custId}" style="cursor:pointer">${esc(o.rec.cust)}</a> ${o.lane.replace(">", "→")} ${o.veh} ${money(o.value)} (median ${money(o.median)})`).join("; ")}</span></div>`);
+  if (over.length) att.push(`<div class="li"><span class="pill bad">Review</span><span><b>${over.length} overdue for a rate review</b>: ${over.slice(0, 5).map(nm).join(", ")}</span></div>`);
+  if (never.length) att.push(`<div class="li"><span class="pill warn">Dates</span><span><b>${never.length} active customers / suppliers have no review date.</b> Open one and press “Today” next to “Rates last reviewed” once its rates are confirmed current.</span></div>`);
+  if (noCards.length) att.push(`<div class="li"><span class="pill warn">Empty</span><span><b>${noCards.length} with no rates</b>: ${noCards.slice(0, 6).map(nm).join(", ")}</span></div>`);
   if (!att.length) att.push('<div class="empty">Nothing needs attention.</div>');
-  h += `<div class="grid g21"><div class="card"><h3>Needs attention</h3><div class="sub">Data checks run on every customer's rates</div>${att.join("")}</div>
-    <div class="card"><h3>Recent activity</h3><div class="sub">Every save is logged</div>${(D.log || []).slice(0, 8).map(l => `<div class="act"><span>${esc(l.msg)}<div class="tiny muted">${esc(l.by)}</div></div><span class="w tiny">${new Date(l.t).toLocaleDateString("en-AU", {day:"numeric", month:"short"})}</span></div>`).join("") || '<div class="empty">No activity yet.</div>'}</div></div>`;
+  h += `<div class="grid g21"><div class="card"><h3>Needs attention</h3><div class="sub">Data checks run on every customer's and supplier's rates</div>${att.join("")}</div>
+    <div class="card"><h3>Recent activity</h3><div class="sub">Every save is logged</div>${(D.log || []).slice(0, 8).map(l => `<div class="act"><span>${esc(l.msg)}<div class="tiny muted">${esc(l.by)}</div></span><span class="w tiny">${new Date(l.t).toLocaleDateString("en-AU", {day:"numeric", month:"short"})}</span></div>`).join("") || '<div class="empty">No activity yet.</div>'}</div></div>`;
+  h += `<div class="card" style="margin-bottom:14px"><h3>Buy vs sell — thinnest margins</h3><div class="sub">Hub lanes where the middle customer sell rate leaves the least over the cheapest supplier buy rate. Rough guide only — fuel levy, equipment and terms differ between sheets.</div>
+    ${bsr.length ? `<div class="tw nomax"><table class="t"><thead><tr><th>Lane</th><th>Vehicle</th><th>Customers' median sell</th><th class="l">Cheapest supplier</th><th>Cheapest buy</th><th>Margin</th><th>%</th><th>Margin at median buy</th></tr></thead><tbody>${bsr.map(o => `<tr class="clk" data-lane="${o.lane}"><td><b>${o.lane.replace(">", "→")}</b></td><td>${o.veh}</td><td>${money(o.sellMed)} <span class="tiny muted">(${o.sellN})</span></td><td class="l nm">${esc(o.cheap)}</td><td>${money(o.buyLow)}</td><td class="${o.gm < 0 ? "bad" : o.gmPct < 0.08 ? "lo" : ""}">${money(o.gm)}</td><td class="${o.gm < 0 ? "bad" : o.gmPct < 0.08 ? "lo" : ""}">${Math.round(o.gmPct * 100)}%</td><td>${money(o.gmMed)} <span class="tiny muted">(${Math.round(o.gmMedPct * 100)}%)</span></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Add supplier rates on the same hub lanes to see buy vs sell.</div>'}</div>`;
   h += `<div class="card" style="margin-bottom:14px"><h3>Repricing opportunities</h3><div class="sub">Hub-to-hub lanes where a customer's rate is 10%+ below the middle of everyone else's. Check equipment, volumes and contract terms before acting.</div>
     ${opp.length ? `<div class="tw nomax"><table class="t"><thead><tr><th>Customer</th><th class="l">Rate card</th><th>Lane</th><th>Vehicle</th><th>Their rate</th><th>Market median</th><th>Gap</th><th>%</th></tr></thead><tbody>${opp.map(o => `<tr class="clk" data-open="${o.rec.custId}"><td class="nm">${esc(o.rec.cust)}</td><td class="l nm">${esc(o.rec.card)}</td><td>${o.lane.replace(">", "→")}</td><td>${o.veh}</td><td>${money(o.value)}</td><td>${money(o.median)}</td><td class="lo">${money(o.gap)}</td><td class="lo">${Math.round(o.pct * 100)}%</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Not enough comparable lanes yet.</div>'}</div>`;
-  h += `<div class="card"><div class="card-h"><div><h3>All customers</h3><div class="sub" style="margin:0">Click a customer to open its rates</div></div></div><div class="tw"><table class="t"><thead><tr><th>Customer</th><th class="l">Status</th><th class="l">Tags</th><th>Rate cards</th><th>Lane rates</th><th class="l">Review</th><th class="l">Last edited</th></tr></thead><tbody>
-    ${cs.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => { const r = reviewState(c); return `<tr class="clk" data-open="${c.id}"><td class="nm"><b>${esc(c.name)}</b></td><td class="l"><span class="pill ${c.status === "active" ? "ok" : ""}">${c.status}</span></td><td class="l muted">${esc(c.tags)}</td><td>${c.cards.length}</td><td>${lc[c.id] || 0}</td><td class="l"><span class="${r.cls === "bad" ? "bad" : r.cls === "ok" ? "good" : "muted"}">${r.t}</span></td><td class="l muted">${c.updated ? fmtD(c.updated) : "—"}</td></tr>`; }).join("")}</tbody></table></div></div>`;
-  return h;
+  const tbl = (title, list, sub) => `<div class="card" style="margin-bottom:14px"><div class="card-h"><div><h3>${title}</h3><div class="sub" style="margin:0">${sub}</div></div></div><div class="tw"><table class="t"><thead><tr><th>Name</th><th class="l">Status</th><th class="l">Tags</th><th>Rate cards</th><th>Lane rates</th><th class="l">Review</th><th class="l">Last edited</th></tr></thead><tbody>
+    ${list.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => { const r = reviewState(c), n = RECS().filter(x => x.custId === c.id).length; return `<tr class="clk" data-open="${c.id}"><td class="nm"><b>${esc(c.name)}</b></td><td class="l"><span class="pill ${c.status === "active" ? "ok" : ""}">${c.status}</span></td><td class="l muted">${esc(c.tags)}</td><td>${c.cards.length}</td><td>${n}</td><td class="l"><span class="${r.cls === "bad" ? "bad" : r.cls === "ok" ? "good" : "muted"}">${r.t}</span></td><td class="l muted">${c.updated ? fmtD(c.updated) : "—"}</td></tr>`; }).join("") || '<tr><td class="l muted" colspan="7">None yet.</td></tr>'}</tbody></table></div></div>`;
+  return h + tbl("All customers", cs, "What we charge — click one to open its rates") + tbl("All suppliers", ss, "What we pay — click one to open its rates");
 }
-function bHome() { $("#main").onclick = e => { const o = e.target.closest("[data-open]"); if (o) openCust(o.dataset.open); }; }
+function bHome() { $("#main").onclick = e => { const o = e.target.closest("[data-open]"); if (o) return openCust(o.dataset.open); const l = e.target.closest("[data-lane]"); if (l) { cmp.lane = l.dataset.lane; view = "compare"; render(); window.scrollTo(0, 0); } }; }
 
 /* ===================== Customers ===================== */
-const vc = {sel:null, q:"", st:"active"};
 function custListHtml() {
-  const q = vc.q.toLowerCase(), lc = allByCust(LANES());
-  const list = D.customers.filter(c => (vc.st === "all" || (vc.st === "active" ? c.status === "active" : c.status !== "active")) && (!q || (c.name + " " + c.tags).toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
+  const q = vc.q.toLowerCase(), lc = allByCust(RECS());
+  const list = coll().filter(c => (vc.st === "all" || (vc.st === "active" ? c.status === "active" : c.status !== "active")) && (!q || (c.name + " " + c.tags).toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
   return list.map(c => `<div class="ci ${c.id === vc.sel ? "on" : ""} ${c.status !== "active" ? "off" : ""}" data-a="sel" data-id="${c.id}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name || "(unnamed)")}</span><span class="n">${c.cards.length}</span></div>`).join("") || '<div class="empty small">No customers match.</div>';
 }
 function vCustomers() {
-  if (!D.customers.length) return `<div class="card empty">No customers yet.${can() ? ' <button class="btn pri" data-a="add">+ Add customer</button> or import your rate sheets in Settings.' : ""}</div>`;
-  if (!D.customers.find(c => c.id === vc.sel)) vc.sel = (D.customers.filter(c => c.status === "active").sort((a, b) => a.name.localeCompare(b.name))[0] || D.customers[0]).id;
-  return `<div class="split"><div class="card listcol"><input class="inp" id="cq" placeholder="Search customers…" value="${esc(vc.q)}"><div class="seg" id="cst" style="align-self:flex-start">${[["active","Active"],["other","Inactive"],["all","All"]].map(x => `<button data-st="${x[0]}" class="${vc.st === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div>${can() ? '<button class="btn pri" data-a="add">+ Add customer</button>' : ""}<div class="clist" id="clist">${custListHtml()}</div></div><div id="cdet">${custHtml(D.customers.find(c => c.id === vc.sel))}</div></div>`;
+  if (!coll().length) return `<div class="card empty">No ${noun()}s yet.${can() ? ` <button class="btn pri" data-a="add">+ Add ${noun()}</button> or import your rate sheets in Settings.` : ""}</div>`;
+  if (!coll().find(c => c.id === vc.sel)) vc.sel = (coll().filter(c => c.status === "active").sort((a, b) => a.name.localeCompare(b.name))[0] || coll()[0]).id;
+  return `<div class="split"><div class="card listcol"><input class="inp" id="cq" placeholder="Search ${noun()}s…" value="${esc(vc.q)}"><div class="seg" id="cst" style="align-self:flex-start">${[["active","Active"],["other","Inactive"],["all","All"]].map(x => `<button data-st="${x[0]}" class="${vc.st === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div>${can() ? `<button class="btn pri" data-a="add">+ Add ${noun()}</button>` : ""}<div class="clist" id="clist">${custListHtml()}</div></div><div id="cdet">${custHtml(coll().find(c => c.id === vc.sel))}</div></div>`;
 }
 function gridHtml(k, ed) {
   const numish = v => /^[\s$]*[\d,.]+[\s$+]*$/.test(v);
@@ -498,12 +526,12 @@ function cardHtml(c, k, i) {
     ${ed ? `<input class="inp" style="width:100%;margin-top:10px" data-cn="${k.id}" placeholder="Note on this table (e.g. effective date, equipment basis, who agreed it)…" value="${esc(k.note || "")}">` : k.note ? `<div class="note" style="margin:10px 0 0">${esc(k.note)}</div>` : ""}</div>`;
 }
 function custHtml(c) {
-  if (!c) return ""; const ed = can(), r = reviewState(c), recs = LANES().filter(x => x.custId === c.id);
-  let h = `<div class="dhead"><div style="flex:1;min-width:260px">${ed ? `<input class="nameinp" data-f="name" value="${esc(c.name)}" placeholder="Customer name">` : `<h2>${esc(c.name)}</h2>`}
+  if (!c) return ""; const ed = can(), r = reviewState(c), recs = RECS().filter(x => x.custId === c.id), sup = KIND === "suppliers";
+  let h = `<div class="dhead"><div style="flex:1;min-width:260px">${ed ? `<input class="nameinp" data-f="name" value="${esc(c.name)}" placeholder="${sup ? "Supplier" : "Customer"} name">` : `<h2>${esc(c.name)}</h2>`}
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><span class="pill ${c.status === "active" ? "ok" : ""}">${c.status}</span>${c.tags ? c.tags.split(",").map(t => `<span class="pill blue">${esc(t.trim())}</span>`).join("") : ""}<span class="pill ${r.cls}">${r.t}</span><span class="tiny muted">${c.cards.length} rate card${c.cards.length === 1 ? "" : "s"} · ${recs.length} lane rate${recs.length === 1 ? "" : "s"}${c.updated ? " · edited " + fmtD(c.updated) : ""}</span></div></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-a="print">⎙ Print rate card</button><button class="btn" data-a="csv">⇩ CSV</button>${ed ? '<button class="btn danger" data-a="delcust">Delete customer</button>' : ""}</div></div>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${sup ? "" : '<button class="btn" data-a="print">⎙ Print rate card</button>'}<button class="btn" data-a="csv">⇩ CSV</button>${ed ? `<button class="btn danger" data-a="delcust">Delete ${noun()}</button>` : ""}</div></div>`;
   if (ed) h += `<div class="card" style="margin-bottom:14px"><div class="grid g4" style="margin-bottom:0"><div><label class="l">Status</label><select class="sel" data-f="status" style="width:100%"><option value="active" ${c.status === "active" ? "selected" : ""}>Active</option><option value="inactive" ${c.status === "inactive" ? "selected" : ""}>Inactive</option><option value="prospect" ${c.status === "prospect" ? "selected" : ""}>Prospect</option></select></div>
-    <div><label class="l">Tags (comma separated — e.g. Contracted, Adhoc, LTL, Local)</label><input class="inp" style="width:100%" data-f="tags" value="${esc(c.tags)}"></div>
+    <div><label class="l">Tags (comma separated — e.g. ${sup ? "Interstate, Local, Perm, Subbie" : "Contracted, Adhoc, LTL, Local"})</label><input class="inp" style="width:100%" data-f="tags" value="${esc(c.tags)}"></div>
     <div><label class="l">Rates last reviewed</label><div style="display:flex;gap:6px"><input type="date" class="inp" data-f="review" value="${esc(c.review || "")}" style="flex:1"><button class="btn sm" data-a="reviewed" title="Set to today">Today</button></div></div>
     <div><label class="l">Contact</label><input class="inp" style="width:100%" data-f="contact" value="${esc(c.contact || "")}" placeholder="Name, email, phone"></div></div></div>`;
   else if (c.contact) h += `<div class="note"><b>Contact:</b> ${esc(c.contact)}</div>`;
@@ -511,16 +539,16 @@ function custHtml(c) {
   h += c.cards.map((k, i) => cardHtml(c, k, i)).join("");
   if (!c.cards.length) h += `<div class="card empty" style="margin-bottom:14px">No rates yet for this customer.</div>`;
   if (ed) h += `<div class="card" style="margin-bottom:14px"><div class="tools" style="margin-top:0"><b style="font-size:.88rem">Add rates:</b><button class="btn sm pri" data-a="addcard" data-k="lane">+ Lane rate table</button><button class="btn sm" data-a="addcard" data-k="blank">+ Blank table</button><button class="btn sm" data-a="addcard" data-k="paste">Paste from Google Sheets…</button></div></div>`;
-  const mk = opportunities(LANES(), c.id).sort((a, b) => a.pct - b.pct);
-  if (mk.length) h += `<div class="card" style="margin-bottom:14px"><h3>Against the market</h3><div class="sub">This customer's hub-to-hub rates compared with the middle of every other customer on the same lane (needs 3+ others). Negative = cheaper than market.</div><div class="tw"><table class="t"><thead><tr><th>Lane</th><th>Vehicle</th><th class="l">Rate card</th><th>Their rate</th><th>Market median</th><th>Difference</th></tr></thead><tbody>${mk.map(o => `<tr><td>${o.lane.replace(">", "→")}</td><td>${o.veh}</td><td class="l nm">${esc(o.rec.card)}</td><td>${money(o.value)}</td><td>${money(o.median)}</td><td class="${o.pct <= -0.1 ? "lo" : o.pct >= 0.1 ? "hi" : ""}">${o.pct > 0 ? "+" : ""}${Math.round(o.pct * 100)}%</td></tr>`).join("")}</tbody></table></div></div>`;
-  h += `<div class="card"><h3>Terms &amp; conditions</h3><div class="sub">Printed on the customer rate card</div>${ed ? `<textarea class="inp" rows="${Math.max(4, c.terms.length + 1)}" data-f="terms" placeholder="One condition per line">${esc(c.terms.join("\n"))}</textarea><div class="tools"><button class="btn sm" data-a="stdterms">Replace with standard terms</button></div>` : c.terms.length ? `<ul class="ul terms">${c.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : '<div class="muted small">No terms recorded.</div>'}</div>`;
+  const mk = opportunities(sup ? SLANES() : LANES(), c.id).sort((a, b) => a.pct - b.pct);
+  if (mk.length) h += `<div class="card" style="margin-bottom:14px"><h3>Against the market</h3><div class="sub">${sup ? "This supplier's" : "This customer's"} hub-to-hub rates compared with the middle of every other ${sup ? "supplier" : "customer"} on the same lane (needs 3+ others). Negative = cheaper than the rest.</div><div class="tw"><table class="t"><thead><tr><th>Lane</th><th>Vehicle</th><th class="l">Rate card</th><th>Their rate</th><th>Market median</th><th>Difference</th></tr></thead><tbody>${mk.map(o => `<tr><td>${o.lane.replace(">", "→")}</td><td>${o.veh}</td><td class="l nm">${esc(o.rec.card)}</td><td>${money(o.value)}</td><td>${money(o.median)}</td><td class="${o.pct <= -0.1 ? "lo" : o.pct >= 0.1 ? "hi" : ""}">${o.pct > 0 ? "+" : ""}${Math.round(o.pct * 100)}%</td></tr>`).join("")}</tbody></table></div></div>`;
+  h += `<div class="card"><h3>Terms &amp; conditions</h3><div class="sub">${sup ? "Payment terms, insurance, minimums, anything agreed with them" : "Printed on the customer rate card"}</div>${ed ? `<textarea class="inp" rows="${Math.max(4, c.terms.length + 1)}" data-f="terms" placeholder="One condition per line">${esc(c.terms.join("\n"))}</textarea><div class="tools"><button class="btn sm" data-a="stdterms">Replace with standard terms</button></div>` : c.terms.length ? `<ul class="ul terms">${c.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : '<div class="muted small">No terms recorded.</div>'}</div>`;
   return h;
 }
-const cur = () => D.customers.find(c => c.id === vc.sel), cardOf = id => cur().cards.find(k => k.id === id);
+const cur = () => coll().find(c => c.id === vc.sel), cardOf = id => cur().cards.find(k => k.id === id);
 function redrawDet(focus) { $("#cdet").innerHTML = custHtml(cur()); $("#clist").innerHTML = custListHtml(); if (focus) { const el = $(`[data-cell="${focus}"]`); if (el) { el.focus(); el.select(); } } }
 function edited(k) { const c = cur(); c.updated = todayIso(); if (k) k.upd = todayIso(); markDirty(c.id); }
 function bCustomers() {
-  const mn = $("#main"); if (!D.customers.length) { mn.onclick = e => { if (e.target.dataset.a === "add") addCustomer(); }; return; }
+  const mn = $("#main"); if (!coll().length) { mn.onclick = e => { if (e.target.dataset.a === "add") addCustomer(); }; return; }
   mn.oninput = e => { const t = e.target, c = cur(); if (!c || !can()) return;
     if (t.id === "cq") { vc.q = t.value; $("#clist").innerHTML = custListHtml(); return; }
     if (t.dataset.cell) { const [id, r, ci] = t.dataset.cell.split("|"); const k = cardOf(id); k.rows[+r][+ci] = t.value; edited(k); }
@@ -540,11 +568,11 @@ function bCustomers() {
     const t = e.target.closest("[data-a]"); if (!t) return; const a = t.dataset.a;
     if (a === "sel") { vc.sel = t.dataset.id; redrawDet(); window.scrollTo(0, 0); return; }
     if (a === "add") return addCustomer(); const c = cur(); if (!c) return;
-    if (a === "print") return printCust(c); if (a === "csv") return csvCust(c);
+    if (a === "print") return KIND === "suppliers" ? null : printCust(c); if (a === "csv") return csvCust(c);
     if (!can()) return; const k = t.dataset.card ? cardOf(t.dataset.card) : null, idx = k ? c.cards.indexOf(k) : -1;
     if (a === "reviewed") { c.review = todayIso(); c.updated = todayIso(); markDirty(c.id); logit("Rates reviewed: " + c.name); return redrawDet(); }
     if (a === "stdterms") { c.terms = D.settings.stdTerms.slice(); markDirty(c.id); return redrawDet(); }
-    if (a === "delcust") { if (!confirm("Delete " + c.name + " and all its rates? This cannot be undone once saved.")) return; D.customers = D.customers.filter(x => x !== c); logit("Deleted customer: " + c.name); markDirty(); vc.sel = null; return render(); }
+    if (a === "delcust") { if (!confirm("Delete " + c.name + " and all its rates? This cannot be undone once saved.")) return; D[KIND] = D[KIND].filter(x => x !== c); logit("Deleted " + noun() + ": " + c.name); markDirty(); vc.sel = null; return render(); }
     if (a === "addcard") { const kind = t.dataset.k; if (kind === "paste") return pasteModal(c);
       const nk = kind === "lane" ? {id:nid(), title:"Interstate rates", cols:["SENDER ZONE","RECEIVER ZONE","SEMI","B-DOUBLE"], rows:[["","","",""],["","","",""],["","","",""]], note:""} : {id:nid(), title:"New table", cols:["Item","Rate","Notes"], rows:[["","",""],["","",""]], note:""};
       c.cards.push(nk); edited(nk); redrawDet(nk.id + "|0|0"); return; }
@@ -559,15 +587,16 @@ function bCustomers() {
   };
 }
 function addCustomer() {
-  modal(`<h3>Add customer</h3><p class="muted small">Starts with your standard terms and conditions. You can paste a rate table straight from Google Sheets afterwards.</p>
-    <div style="margin-top:12px"><label class="l">Customer name</label><input class="inp" id="ac_n" style="width:100%" autofocus></div>
-    <div style="margin-top:10px"><label class="l">Start from</label><select class="sel" id="ac_t" style="width:100%"><option value="">A blank lane rate table (Sender, Receiver, Semi, B-Double)</option><option value="none">Nothing — I'll paste my own rates</option>${D.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">Copy the layout of ${esc(c.name)}</option>`).join("")}</select></div>
-    <div class="err" id="ac_e"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="ac_x">Cancel</button><button class="btn pri" id="ac_go">Add customer</button></div>`, o => {
+  const N = noun(), cap = N[0].toUpperCase() + N.slice(1);
+  modal(`<h3>Add ${N}</h3><p class="muted small">${KIND === "suppliers" ? "You can paste a rate table straight from Google Sheets afterwards." : "Starts with your standard terms and conditions. You can paste a rate table straight from Google Sheets afterwards."}</p>
+    <div style="margin-top:12px"><label class="l">${cap} name</label><input class="inp" id="ac_n" style="width:100%" autofocus></div>
+    <div style="margin-top:10px"><label class="l">Start from</label><select class="sel" id="ac_t" style="width:100%"><option value="">A blank lane rate table (Sender, Receiver, Semi, B-Double)</option><option value="none">Nothing — I'll paste my own rates</option>${coll().slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">Copy the layout of ${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="err" id="ac_e"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="ac_x">Cancel</button><button class="btn pri" id="ac_go">Add ${N}</button></div>`, o => {
     $("#ac_x", o).onclick = () => o.remove();
-    $("#ac_go", o).onclick = () => { const n = $("#ac_n", o).value.trim(); if (!n) return $("#ac_e", o).textContent = "Enter a name."; if (D.customers.some(c => c.name.toLowerCase() === n.toLowerCase())) return $("#ac_e", o).textContent = "That customer already exists.";
+    $("#ac_go", o).onclick = () => { const n = $("#ac_n", o).value.trim(); if (!n) return $("#ac_e", o).textContent = "Enter a name."; if (coll().some(c => c.name.toLowerCase() === n.toLowerCase())) return $("#ac_e", o).textContent = "That " + N + " already exists.";
       const t = $("#ac_t", o).value; let cards = t === "none" ? [] : [{id:nid(), title:"Interstate rates", cols:["SENDER ZONE","RECEIVER ZONE","SEMI","B-DOUBLE"], rows:[["","","",""],["","","",""],["","","",""]], note:""}];
-      if (t && t !== "none") { const src = D.customers.find(c => c.id === t); cards = src.cards.map(k => ({id:nid(), title:k.title, cols:k.cols.slice(), rows:[k.cols.map(() => "")], note:""})); }
-      const c = {id:nid(), name:n, status:"active", tags:"", contact:"", notes:"", terms:D.settings.stdTerms.slice(), review:"", updated:todayIso(), cards}; D.customers.push(c); logit("Added customer: " + n); markDirty(); vc.sel = c.id; vc.q = ""; vc.st = "active"; o.remove(); view = "customers"; render(); const first = $("[data-cell]"); if (first) first.focus(); };
+      if (t && t !== "none") { const src = coll().find(c => c.id === t); cards = src.cards.map(k => ({id:nid(), title:k.title, cols:k.cols.slice(), rows:[k.cols.map(() => "")], note:""})); }
+      const c = {id:nid(), name:n, status:"active", tags:"", contact:"", notes:"", terms:KIND === "suppliers" ? [] : D.settings.stdTerms.slice(), review:"", updated:todayIso(), cards}; coll().push(c); logit("Added " + N + ": " + n); markDirty(); vc.sel = c.id; vc.q = ""; vc.st = "active"; o.remove(); render(); const first = $("[data-cell]"); if (first) first.focus(); };
     setTimeout(() => $("#ac_n", o).focus(), 30); });
 }
 function pasteModal(c) {
@@ -594,57 +623,63 @@ function printCust(c) {
 }
 
 /* ===================== Lane finder ===================== */
-const fin = {mode:"lanes", q:"", from:"", to:"", veh:"", cust:"", sk:"lane", sd:1};
+const fin = {mode:"lanes", q:"", from:"", to:"", veh:"", cust:"", sk:"lane", sd:1, side:"all"};
+function finRecs() { return fin.side === "sell" ? LANES() : fin.side === "buy" ? SLANES() : RECS(); }
 function vFinder() {
-  const recs = LANES(), zones = [...new Set(recs.flatMap(r => [r.from, r.to]))].sort((a, b) => (HUBS.includes(b) - HUBS.includes(a)) || a.localeCompare(b)).filter(z => recs.filter(r => r.from === z || r.to === z).length >= 2);
+  const recs = finRecs(), zones = [...new Set(recs.flatMap(r => [r.from, r.to]))].sort((a, b) => (HUBS.includes(b) - HUBS.includes(a)) || a.localeCompare(b)).filter(z => recs.filter(r => r.from === z || r.to === z).length >= 2);
   const opt = (arr, v, any) => `<option value="">${any}</option>` + arr.map(x => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
-  let h = `<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div class="seg" id="fm"><button data-m="lanes" class="${fin.mode === "lanes" ? "on" : ""}">Lane rates</button><button data-m="all" class="${fin.mode === "all" ? "on" : ""}">Search everything</button></div>
-    ${fin.mode === "lanes" ? `<select class="sel" id="ff">${opt(zones, fin.from, "From: any")}</select><span class="muted">→</span><select class="sel" id="ft">${opt(zones, fin.to, "To: any")}</select><select class="sel" id="fv"><option value="">Any vehicle</option><option value="semi" ${fin.veh === "semi" ? "selected" : ""}>Semi</option><option value="bd" ${fin.veh === "bd" ? "selected" : ""}>B-Double</option></select><select class="sel" id="fc">${opt(D.customers.map(c => c.name).sort(), fin.cust, "All customers")}</select>` : ""}
-    <input class="inp" id="fq" placeholder="${fin.mode === "lanes" ? "Filter by customer, rate card or place…" : "Search every cell — a suburb, a rate, a note…"}" value="${esc(fin.q)}" style="flex:1;min-width:220px"></div></div><div id="fres">${finRes()}</div>`;
+  let h = `<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div class="seg" id="fs"><button data-sd="all" class="${fin.side === "all" ? "on" : ""}">All</button><button data-sd="sell" class="${fin.side === "sell" ? "on" : ""}">Customers (sell)</button><button data-sd="buy" class="${fin.side === "buy" ? "on" : ""}">Suppliers (buy)</button></div><div class="seg" id="fm"><button data-m="lanes" class="${fin.mode === "lanes" ? "on" : ""}">Lane rates</button><button data-m="all" class="${fin.mode === "all" ? "on" : ""}">Search everything</button></div>
+    ${fin.mode === "lanes" ? `<select class="sel" id="ff">${opt(zones, fin.from, "From: any")}</select><span class="muted">→</span><select class="sel" id="ft">${opt(zones, fin.to, "To: any")}</select><select class="sel" id="fv"><option value="">Any vehicle</option><option value="semi" ${fin.veh === "semi" ? "selected" : ""}>Semi</option><option value="bd" ${fin.veh === "bd" ? "selected" : ""}>B-Double</option></select><select class="sel" id="fc">${opt(ALLP().filter(c => fin.side === "all" || (fin.side === "buy") === D.suppliers.includes(c)).map(c => c.name).sort(), fin.cust, "All customers & suppliers")}</select>` : ""}
+    <input class="inp" id="fq" placeholder="${fin.mode === "lanes" ? "Filter by name, rate card or place…" : "Search every cell — a suburb, a rate, a note…"}" value="${esc(fin.q)}" style="flex:1;min-width:220px"></div></div><div id="fres">${finRes()}</div>`;
   return h;
 }
 function finRes() {
   const q = fin.q.toLowerCase().split(/\s+/).filter(Boolean);
   if (fin.mode === "all") {
-    if (!q.length) return '<div class="card empty">Type a word, rate or place to search every customer\'s tables.</div>';
-    let out = "", n = 0, cards = 0; D.customers.forEach(c => c.cards.forEach(k => { const rows = k.rows.filter(r => q.every(w => (c.name + " " + k.title + " " + r.join(" ")).toLowerCase().includes(w))); if (!rows.length) return; n += rows.length; if (cards++ >= 40) return;
+    if (!q.length) return '<div class="card empty">Type a word, rate or place to search every customer and supplier table.</div>';
+    let out = "", n = 0, cards = 0; (fin.side === "sell" ? D.customers : fin.side === "buy" ? D.suppliers : ALLP()).forEach(c => c.cards.forEach(k => { const rows = k.rows.filter(r => q.every(w => (c.name + " " + k.title + " " + r.join(" ")).toLowerCase().includes(w))); if (!rows.length) return; n += rows.length; if (cards++ >= 40) return;
       out += `<div class="card" style="margin-bottom:12px"><div class="card-h" style="margin-bottom:6px"><b><a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a></b><span class="muted small">${esc(k.title)}</span></div><div class="tw nomax"><table class="t"><thead><tr>${k.cols.map(x => `<th class="l">${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, 10).map(r => `<tr>${k.cols.map((_, i) => `<td class="txt">${esc(r[i] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > 10 ? `<div class="tiny muted" style="margin-top:6px">+${rows.length - 10} more rows in this table</div>` : ""}</div>`; }));
     return `<div class="muted small" style="margin-bottom:8px">${n} matching row${n === 1 ? "" : "s"} in ${cards} table${cards === 1 ? "" : "s"}${cards > 40 ? " (showing first 40 tables)" : ""}</div>` + (out || '<div class="card empty">No matches.</div>');
   }
-  let rs = LANES().filter(r => (!fin.from || r.from === fin.from) && (!fin.to || r.to === fin.to) && (!fin.cust || r.cust === fin.cust) && (!fin.veh || r[fin.veh] != null) && q.every(w => (r.cust + " " + r.card + " " + r.from + " " + r.to).toLowerCase().includes(w)));
+  let rs = finRecs().filter(r => (!fin.from || r.from === fin.from) && (!fin.to || r.to === fin.to) && (!fin.cust || r.cust === fin.cust) && (!fin.veh || r[fin.veh] != null) && q.every(w => (r.cust + " " + r.card + " " + r.from + " " + r.to).toLowerCase().includes(w)));
   const key = {lane:r => r.from + ">" + r.to, cust:r => r.cust.toLowerCase(), card:r => r.card.toLowerCase(), semi:r => r.semi ?? 1e9, bd:r => r.bd ?? 1e9}[fin.sk];
   rs = rs.slice().sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * fin.sd || a.cust.localeCompare(b.cust); });
   const stat = v => { const a = rs.map(r => r[v]).filter(x => x != null); return a.length ? `${money(Math.min(...a))} – ${money(Math.max(...a))} (median ${money(med(a))})` : "—"; };
   const th = (k, t, l) => `<th class="sortable ${l ? "l" : ""} ${fin.sk === k ? (fin.sd > 0 ? "s-asc" : "s-desc") : ""}" data-sk="${k}">${t}</th>`;
   const mS = med(rs.map(r => r.semi).filter(x => x != null)), mB = med(rs.map(r => r.bd).filter(x => x != null));
-  return `<div class="grid g3"><div class="tile"><div class="l">Matching lane rates</div><div class="v num">${rs.length}</div><div class="d">${new Set(rs.map(r => r.custId)).size} customers</div></div><div class="tile"><div class="l">Semi range</div><div class="v num" style="font-size:1.1rem">${stat("semi")}</div></div><div class="tile"><div class="l">B-Double range</div><div class="v num" style="font-size:1.1rem">${stat("bd")}</div></div></div>
-  <div class="card"><div class="tw"><table class="t"><thead><tr>${th("cust", "Customer", 1)}${th("card", "Rate card", 1)}${th("lane", "Lane", 1)}${th("semi", "Semi")}${th("bd", "B-Double")}<th class="l">Other rates</th></tr></thead><tbody>
-  ${rs.slice(0, 400).map(r => `<tr class="clk" data-open="${r.custId}"><td class="nm"><b>${esc(r.cust)}</b></td><td class="l nm muted">${esc(r.card)}</td><td class="l">${esc(r.from)} → ${esc(r.to)}</td><td class="${r.semi != null && mS && r.semi >= mS * 1.1 ? "hi" : r.semi != null && mS && r.semi <= mS * 0.9 ? "lo" : ""}">${r.semi != null ? money(r.semi) : "—"}</td><td class="${r.bd != null && mB && r.bd >= mB * 1.1 ? "hi" : r.bd != null && mB && r.bd <= mB * 0.9 ? "lo" : ""}">${r.bd != null ? money(r.bd) : "—"}</td><td class="l muted small">${r.other.map(o => esc(o.h) + " " + money(o.v)).join(" · ")}</td></tr>`).join("") || '<tr><td class="l muted" colspan="6">No lane rates match.</td></tr>'}</tbody></table></div>${rs.length > 400 ? '<div class="tiny muted" style="margin-top:6px">Showing the first 400 — narrow the search.</div>' : ""}<div class="tiny muted" style="margin-top:8px">Green = 10%+ above the median of what's shown, amber = 10%+ below. Click a row to open the customer.</div></div>`;
+  return `<div class="grid g3"><div class="tile"><div class="l">Matching lane rates</div><div class="v num">${rs.length}</div><div class="d">${new Set(rs.map(r => r.custId)).size} customers / suppliers</div></div><div class="tile"><div class="l">Semi range</div><div class="v num" style="font-size:1.1rem">${stat("semi")}</div></div><div class="tile"><div class="l">B-Double range</div><div class="v num" style="font-size:1.1rem">${stat("bd")}</div></div></div>
+  <div class="card"><div class="tw"><table class="t"><thead><tr>${th("cust", "Customer / supplier", 1)}${th("card", "Rate card", 1)}${th("lane", "Lane", 1)}${th("semi", "Semi")}${th("bd", "B-Double")}<th class="l">Other rates</th></tr></thead><tbody>
+  ${rs.slice(0, 400).map(r => `<tr class="clk" data-open="${r.custId}"><td class="nm"><b>${esc(r.cust)}</b> <span class="pill ${r.side === "buy" ? "warn" : "ok"}">${r.side === "buy" ? "Buy" : "Sell"}</span></td><td class="l nm muted">${esc(r.card)}</td><td class="l">${esc(r.from)} → ${esc(r.to)}</td><td class="${r.semi != null && mS && r.semi >= mS * 1.1 ? "hi" : r.semi != null && mS && r.semi <= mS * 0.9 ? "lo" : ""}">${r.semi != null ? money(r.semi) : "—"}</td><td class="${r.bd != null && mB && r.bd >= mB * 1.1 ? "hi" : r.bd != null && mB && r.bd <= mB * 0.9 ? "lo" : ""}">${r.bd != null ? money(r.bd) : "—"}</td><td class="l muted small">${r.other.map(o => esc(o.h) + " " + money(o.v)).join(" · ")}</td></tr>`).join("") || '<tr><td class="l muted" colspan="6">No lane rates match.</td></tr>'}</tbody></table></div>${rs.length > 400 ? '<div class="tiny muted" style="margin-top:6px">Showing the first 400 — narrow the search.</div>' : ""}<div class="tiny muted" style="margin-top:8px">Green = 10%+ above the median of what's shown, amber = 10%+ below. Click a row to open it. Buy = what a supplier charges us, Sell = what a customer pays.</div></div>`;
 }
 function bFinder() {
   const mn = $("#main");
   mn.oninput = e => { if (e.target.id === "fq") { fin.q = e.target.value; $("#fres").innerHTML = finRes(); } };
   mn.onchange = e => { const m = {ff:"from", ft:"to", fv:"veh", fc:"cust"}[e.target.id]; if (m) { fin[m] = e.target.value; $("#fres").innerHTML = finRes(); } };
-  mn.onclick = e => { const o = e.target.closest("[data-open]"); if (o) return openCust(o.dataset.open); const m = e.target.closest("[data-m]"); if (m) { fin.mode = m.dataset.m; return render(); }
+  mn.onclick = e => { const o = e.target.closest("[data-open]"); if (o) return openCust(o.dataset.open); const m = e.target.closest("[data-m]"); if (m) { fin.mode = m.dataset.m; return render(); } const sd = e.target.closest("[data-sd]"); if (sd) { fin.side = sd.dataset.sd; fin.cust = ""; return render(); }
     const s = e.target.closest("[data-sk]"); if (s) { fin.sd = fin.sk === s.dataset.sk ? -fin.sd : 1; fin.sk = s.dataset.sk; $("#fres").innerHTML = finRes(); } };
 }
 
 /* ===================== Compare lanes ===================== */
 const cmp = {lane:"MEL>SYD"};
 function laneStats() {
-  const recs = LANES(), m = {}; recs.forEach(r => { const k = laneKey(r); const o = m[k] = m[k] || {k, from:r.from, to:r.to, n:0, semi:[], bd:[], custs:new Set()}; o.n++; o.custs.add(r.custId); if (r.semi != null) o.semi.push(r.semi); if (r.bd != null) o.bd.push(r.bd); });
-  return Object.values(m).filter(o => (HUBS.includes(o.from) && HUBS.includes(o.to)) ? o.semi.length + o.bd.length : o.custs.size >= 3).sort((a, b) => (HUBS.includes(b.from) && HUBS.includes(b.to)) - (HUBS.includes(a.from) && HUBS.includes(a.to)) || b.custs.size - a.custs.size);
+  const recs = RECS(), m = {}; recs.forEach(r => { const k = laneKey(r), b = r.side === "buy"; const o = m[k] = m[k] || {k, from:r.from, to:r.to, n:0, semi:[], bd:[], bsemi:[], bbd:[], custs:new Set(), sups:new Set()}; o.n++; (b ? o.sups : o.custs).add(r.custId); if (r.semi != null) (b ? o.bsemi : o.semi).push(r.semi); if (r.bd != null) (b ? o.bbd : o.bd).push(r.bd); });
+  return Object.values(m).filter(o => (HUBS.includes(o.from) && HUBS.includes(o.to)) ? o.semi.length + o.bd.length + o.bsemi.length + o.bbd.length : o.custs.size + o.sups.size >= 3).sort((a, b) => (HUBS.includes(b.from) && HUBS.includes(b.to)) - (HUBS.includes(a.from) && HUBS.includes(a.to)) || (b.custs.size + b.sups.size) - (a.custs.size + a.sups.size));
 }
 function vCompare() {
   const ls = laneStats(); if (!ls.length) return '<div class="card empty">No lane rates to compare yet — add rates with Sender / Receiver zones and Semi / B-Double columns.</div>';
   if (!ls.some(l => l.k === cmp.lane)) cmp.lane = ls[0].k;
   const rg = a => a.length ? [money(Math.min(...a)), money(med(a)), money(Math.max(...a))] : ["—", "—", "—"];
-  let h = `<div class="card" style="margin-bottom:14px"><h3>Lane summary</h3><div class="sub">What every customer pays on each lane. Hub-to-hub lanes first. Click a lane for the detail.</div><div class="tw" style="max-height:360px"><table class="t"><thead><tr><th>Lane</th><th>Customers</th><th>Semi low</th><th>Semi median</th><th>Semi high</th><th>B-Double low</th><th>B-Double median</th><th>B-Double high</th></tr></thead><tbody>
-  ${ls.map(l => { const s = rg(l.semi), b = rg(l.bd); return `<tr class="clk" data-lane="${esc(l.k)}" style="${l.k === cmp.lane ? "background:var(--hover)" : ""}"><td><b>${esc(l.from)} → ${esc(l.to)}</b></td><td>${l.custs.size}</td><td>${s[0]}</td><td><b>${s[1]}</b></td><td>${s[2]}</td><td>${b[0]}</td><td><b>${b[1]}</b></td><td>${b[2]}</td></tr>`; }).join("")}</tbody></table></div></div>`;
-  const [f, t] = cmp.lane.split(">"), recs = LANES().filter(r => r.from === f && r.to === t), out = outliers(recs.length ? LANES() : []).filter(o => o.lane === cmp.lane);
-  const bars = (v, cls) => { const rs = recs.filter(r => r[v] != null).sort((a, b) => a[v] - b[v]); if (!rs.length) return ""; const mx = Math.max(...rs.map(r => r[v])), m = med(rs.map(r => r[v]));
-    return `<div class="card"><h3>${VEH[v]} · ${esc(f)} → ${esc(t)}</h3><div class="sub">${rs.length} rate${rs.length > 1 ? "s" : ""} · low ${money(rs[0][v])} · median ${money(m)} · high ${money(rs[rs.length - 1][v])} · spread ${money(rs[rs.length - 1][v] - rs[0][v])}. The black marker is the median.</div><div class="bars">${rs.map(r => { const bad = out.some(o => o.rec === r && o.veh === VEH[v]); return `<div class="br"><div class="nm" title="${esc(r.cust + " — " + r.card)}"><a data-open="${r.custId}" style="cursor:pointer;color:inherit"><b>${esc(r.cust)}</b></a> <span class="muted tiny">${esc(r.card)}</span></div><div class="bt"><div class="bf ${bad ? "bad" : cls}" style="width:${r[v] / mx * 100}%"></div><div class="mk" style="left:${m / mx * 100}%"></div></div><div class="vl ${bad ? "bad" : ""}">${money(r[v])}${bad ? " ⚠" : ""}</div></div>`; }).join("")}</div></div>`; };
-  h += `<div class="grid g2">${bars("semi", "") || '<div class="card empty">No Semi rates on this lane.</div>'}${bars("bd", "b") || '<div class="card empty">No B-Double rates on this lane.</div>'}</div>`;
+  let h = `<div class="card" style="margin-bottom:14px"><h3>Lane summary</h3><div class="sub">What customers pay (sell) against what suppliers charge us (buy) on each lane. Hub-to-hub lanes first. Click a lane for the detail.</div><div class="tw" style="max-height:360px"><table class="t"><thead><tr><th>Lane</th><th>Cust.</th><th>Supp.</th><th>Semi sell median</th><th>Semi cheapest buy</th><th>Semi margin</th><th>B-Double sell median</th><th>B-Double cheapest buy</th><th>B-Double margin</th><th>Sell low–high</th></tr></thead><tbody>
+  ${ls.map(l => { const mg = (sl, bl) => { if (!sl.length || !bl.length) return ["—", ""]; const d = med(sl) - Math.min(...bl); return [money(d) + " (" + Math.round(d / med(sl) * 100) + "%)", d < 0 ? "bad" : d / med(sl) < 0.08 ? "lo" : ""]; }, ms = mg(l.semi, l.bsemi), mb = mg(l.bd, l.bbd), lh = a => a.length ? money(Math.min(...a)) + "–" + money(Math.max(...a)) : "—"; return `<tr class="clk" data-lane="${esc(l.k)}" style="${l.k === cmp.lane ? "background:var(--hover)" : ""}"><td><b>${esc(l.from)} → ${esc(l.to)}</b></td><td>${l.custs.size}</td><td>${l.sups.size}</td><td><b>${l.semi.length ? money(med(l.semi)) : "—"}</b></td><td>${l.bsemi.length ? money(Math.min(...l.bsemi)) : "—"}</td><td class="${ms[1]}">${ms[0]}</td><td><b>${l.bd.length ? money(med(l.bd)) : "—"}</b></td><td>${l.bbd.length ? money(Math.min(...l.bbd)) : "—"}</td><td class="${mb[1]}">${mb[0]}</td><td class="muted small">${lh(l.semi.concat(l.bd))}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+  const [f, t] = cmp.lane.split(">"), recs = LANES().filter(r => r.from === f && r.to === t), srecs = SLANES().filter(r => r.from === f && r.to === t), out = outliers(recs.length ? LANES() : []).filter(o => o.lane === cmp.lane);
+  const bars = (v, cls, RS, lab) => { RS = RS || recs; const rs = RS.filter(r => r[v] != null).sort((a, b) => a[v] - b[v]); if (!rs.length) return ""; const mx = Math.max(...rs.map(r => r[v])), m = med(rs.map(r => r[v]));
+    return `<div class="card"><h3>${lab || "Sell"} · ${VEH[v]} · ${esc(f)} → ${esc(t)}</h3><div class="sub">${rs.length} rate${rs.length > 1 ? "s" : ""} · low ${money(rs[0][v])} · median ${money(m)} · high ${money(rs[rs.length - 1][v])} · spread ${money(rs[rs.length - 1][v] - rs[0][v])}. The black marker is the median.</div><div class="bars">${rs.map(r => { const bad = out.some(o => o.rec === r && o.veh === VEH[v]); return `<div class="br"><div class="nm" title="${esc(r.cust + " — " + r.card)}"><a data-open="${r.custId}" style="cursor:pointer;color:inherit"><b>${esc(r.cust)}</b></a> <span class="muted tiny">${esc(r.card)}</span></div><div class="bt"><div class="bf ${bad ? "bad" : cls}" style="width:${r[v] / mx * 100}%"></div><div class="mk" style="left:${m / mx * 100}%"></div></div><div class="vl ${bad ? "bad" : ""}">${money(r[v])}${bad ? " ⚠" : ""}</div></div>`; }).join("")}</div></div>`; };
+  h += `<div class="grid g2">${bars("semi", "") || '<div class="card empty">No customer Semi rates on this lane.</div>'}${bars("bd", "b") || '<div class="card empty">No customer B-Double rates on this lane.</div>'}</div>`;
+  if (srecs.length) h += `<div class="grid g2">${bars("semi", "", srecs, "Buy") || '<div class="card empty">No supplier Semi rates on this lane.</div>'}${bars("bd", "b", srecs, "Buy") || '<div class="card empty">No supplier B-Double rates on this lane.</div>'}</div>`;
+  const mrow = v => { const a = recs.map(r => r[v]).filter(x => x != null), b = srecs.map(r => r[v]).filter(x => x != null); if (!a.length || !b.length) return ""; const sm = med(a), lo = Math.min(...b), bm = med(b), cheap = srecs.find(r => r[v] === lo);
+    return `<tr><td><b>${VEH[v]}</b></td><td>${money(sm)} <span class="tiny muted">(${a.length})</span></td><td>${money(lo)} <span class="tiny muted">${esc(cheap.cust)}</span></td><td class="${sm - lo < 0 ? "bad" : (sm - lo) / sm < 0.08 ? "lo" : ""}"><b>${money(sm - lo)} (${Math.round((sm - lo) / sm * 100)}%)</b></td><td>${money(bm)} <span class="tiny muted">(${b.length})</span></td><td>${money(sm - bm)} (${Math.round((sm - bm) / sm * 100)}%)</td></tr>`; };
+  const mr = mrow("semi") + mrow("bd");
+  h += mr ? `<div class="card" style="margin-top:14px"><h3>Buy vs sell · ${esc(f)} → ${esc(t)}</h3><div class="sub">Middle customer rate against the cheapest and middle supplier rate. Rough guide — fuel levy, equipment and terms differ between sheets.</div><div class="tw nomax"><table class="t"><thead><tr><th class="l">Vehicle</th><th>Median sell</th><th>Cheapest buy</th><th>Margin</th><th>Median buy</th><th>Margin at median buy</th></tr></thead><tbody>${mr}</tbody></table></div></div>` : "";
   if (out.length) h += `<div class="note warn"><b>⚠ Check these rates:</b> ${out.map(o => `${esc(o.rec.cust)} ${o.veh} ${money(o.value)} (median ${money(o.median)})`).join("; ")}. They are far from every other customer on this lane — a typo or an out-of-date rate.</div>`;
   return h;
 }
@@ -688,7 +723,7 @@ function vSettings() {
     <label class="l">GitHub token (kept in this browser only — never saved in the shared file)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" type="password" id="tok" value="${esc(getTok())}" placeholder="github_pat_… or ghp_…" style="flex:1;min-width:260px" autocomplete="off"><button class="btn" id="toktest">Test and save token</button><span class="pill ${ok ? "ok" : "warn"}" style="align-self:center">${ok ? "Connected — saving to GitHub" : "Not connected"}</span></div>
     ${tokMsg ? `<div class="note ${tokMsg.ok ? "" : "warn"}" style="margin-top:10px">${tokMsg.text}</div>` : ""}
     <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--accent)">How to make a token</summary><div class="small muted" style="margin-top:8px;line-height:1.6">Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a>. Repository access: <b>Only select repositories</b> → ${esc(repo.repo)}. Permissions → Repository permissions → <b>Contents: Read and write</b>. Generate, copy, paste above and press Test. Only the master user needs a token — viewers just sign in.</div></details></div>
-  <div class="grid g2"><div class="card"><h3>Import from your rate sheets</h3><div class="sub">Choose the Google Sheets export (.txt / .csv with “## Sheet name:” sections). New customers are added; existing names are skipped unless you tick replace.</div><input type="file" id="imp" accept=".txt,.csv,text/*"><label class="chk" style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:.84rem"><input type="checkbox" id="imprep"> Replace customers that already exist (overwrites their rates)</label><div id="impres" style="margin-top:10px"></div></div>
+  <div class="grid g2"><div class="card"><h3>Import from your rate sheets</h3><div class="sub">Download the Google Sheet as an export (.txt / .csv with “## Sheet name:” sections), choose what it holds, then pick the file. New names are added; existing names are skipped unless you tick replace.</div><div class="seg" id="impk" style="margin-bottom:10px"><button data-k="customers" class="on">Customer rates</button><button data-k="suppliers">Supplier rates</button></div><br><input type="file" id="imp" accept=".txt,.csv,text/*"><label class="chk" style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:.84rem"><input type="checkbox" id="imprep"> Replace ones that already exist (overwrites their rates)</label><div id="impres" style="margin-top:10px"></div></div>
   <div class="card"><h3>Back up &amp; export</h3><div class="sub">The data file is encrypted. For a copy you can open in Excel, export everything as CSV (keep it somewhere safe — it is not encrypted).</div><div class="tools" style="margin-top:0"><button class="btn" id="expall">⇩ All rates (CSV)</button><button class="btn" id="expenc">⇩ Encrypted data file</button></div></div></div>
   <div class="card" style="margin-bottom:14px"><h3>Your company details &amp; standard terms</h3><div class="sub">Used on printed rate cards, and as the starting terms for each new customer.</div><div class="grid g3">${F("company", "Company")}${F("abn", "ABN")}${F("address", "Address")}${F("email", "Email")}${F("phone", "Phone")}<div><label class="l">Flag a review as overdue after (months)</label><input class="inp" style="width:100%" type="number" min="1" data-s="reviewMonths" value="${s.reviewMonths || 12}"></div></div>
     <label class="l">Standard terms &amp; conditions (one per line)</label><textarea class="inp" rows="8" data-s="stdTerms">${esc((s.stdTerms || []).join("\n"))}</textarea></div>
@@ -708,10 +743,12 @@ function bSettings() {
       else { localStorage.setItem("krp_tok", t); tokMsg = {ok:true, text:"Token works. Saving now…"}; render(); await save("Rate portal saved to GitHub"); tokMsg = unsynced ? {ok:false, text:"The token is valid but the save did not go through" + (saveErr && saveErr.gh ? " (" + esc(saveErr.gh) + ")" : "") + ". Check Contents is Read and write, then test again."} : {ok:true, text:"Connected — saved to GitHub."}; return render(); }
     } catch (e) { tokMsg = {ok:false, text:"This browser could not reach GitHub. Check the internet connection or whether a firewall is blocking api.github.com."}; }
     render(); };
+  let impK = "customers"; $("#impk").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; impK = b.dataset.k; $$("#impk button").forEach(x => x.classList.toggle("on", x === b)); };
   $("#imp").onchange = async e => { const f = e.target.files[0]; if (!f) return; const cs = parseExport(await f.text()), rep = $("#imprep").checked; if (!cs.length) { $("#impres").innerHTML = '<span class="bad small">No “## Sheet name:” sections found in that file.</span>'; return; }
-    let added = 0, repl = 0, skipped = 0; cs.forEach(n => { const ex = D.customers.find(c => c.name.trim().toLowerCase() === n.name.trim().toLowerCase()); if (!ex) { n.terms = n.terms.length ? n.terms : []; D.customers.push(n); added++; } else if (rep) { Object.assign(ex, {cards:n.cards, terms:n.terms.length ? n.terms : ex.terms, notes:n.notes || ex.notes, updated:todayIso()}); repl++; } else skipped++; });
-    if (added + repl) { logit(`Imported rate sheets: ${added} added, ${repl} replaced, ${skipped} skipped`); markDirty(); } $("#impres").innerHTML = `<span class="${added + repl ? "good" : "muted"} small">${added} customers added, ${repl} replaced, ${skipped} skipped.${added + repl ? " Press <b>Save changes</b> to keep them." : " Nothing new to import."}</span>`; };
-  $("#expall").onclick = () => { const L = []; D.customers.forEach(c => c.cards.forEach(k => { L.push([c.name, k.title], ["", ""].concat(k.cols)); k.rows.forEach(r => L.push(["", ""].concat(r))); L.push([]); })); download("Kubic master rates " + todayIso() + ".csv", L.map(r => r.map(csvEsc).join(",")).join("\n")); };
+    const SUPN = {suppliers:"Supplier directory (contacts)", quoting:"Quoting worksheet", applications:"Carrier applications"}, tgt = D[impK]; let added = 0, repl = 0, skipped = 0; if (impK === "suppliers") cs.forEach(n => { const k = n.name.trim().toLowerCase(); if (SUPN[k]) { n.tags = n.tags || (k === "suppliers" ? "Directory" : k === "quoting" ? "Worksheet" : "Applicants"); n.name = SUPN[k]; } n.terms = []; });
+    cs.forEach(n => { const ex = tgt.find(c => c.name.trim().toLowerCase() === n.name.trim().toLowerCase()); if (!ex) { n.terms = n.terms.length ? n.terms : []; tgt.push(n); added++; } else if (rep) { Object.assign(ex, {cards:n.cards, terms:n.terms.length ? n.terms : ex.terms, notes:n.notes || ex.notes, updated:todayIso()}); repl++; } else skipped++; });
+    if (added + repl) { logit(`Imported ${impK === "suppliers" ? "supplier" : "customer"} rate sheets: ${added} added, ${repl} replaced, ${skipped} skipped`); markDirty(); } $("#impres").innerHTML = `<span class="${added + repl ? "good" : "muted"} small">${added} ${impK} added, ${repl} replaced, ${skipped} skipped.${added + repl ? " Press <b>Save changes</b> to keep them." : " Nothing new to import."}</span>`; };
+  $("#expall").onclick = () => { const L = []; D.customers.map(c => [c, "Customer"]).concat(D.suppliers.map(c => [c, "Supplier"])).forEach(([c, kd]) => c.cards.forEach(k => { L.push([kd + ": " + c.name, k.title], ["", ""].concat(k.cols)); k.rows.forEach(r => L.push(["", ""].concat(r))); L.push([]); })); download("Kubic master rates " + todayIso() + ".csv", L.map(r => r.map(csvEsc).join(",")).join("\n")); };
   $("#expenc").onclick = downloadFile;
 }
 boot();
