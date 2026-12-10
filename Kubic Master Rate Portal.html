@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en-AU" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Kubic Transport — Master Rate Portal</title>
+<style>
+:root{color-scheme:light;
+  --page:#f4f5f7;--surface:#fff;--surface-2:#f7f8fa;--ink:#191919;--ink-2:#666;--ink-3:#8a8a8a;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);--hover:rgba(11,11,11,.045);
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--good:#006c10;--warn:#b36b00;--crit:#dc3c3d;--accent:#257de0;--accent-ink:#fff;--shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04)}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0b0b0b;--surface:#191919;--surface-2:#202020;--ink:#efefef;--ink-2:#9c9c9c;--ink-3:#7a7a7a;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--hover:rgba(255,255,255,.06);
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--good:#53c556;--warn:#fbb315;--crit:#eb6263;--accent:#338ced;--shadow:none}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--page);color:var(--ink);line-height:1.45;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}.muted{color:var(--ink-2)}.small{font-size:.8rem}.tiny{font-size:.72rem}.good{color:var(--good)}.bad{color:var(--crit)}.warnc{color:var(--warn)}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{background:var(--surface);border-right:1px solid var(--border);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.brand b{display:block;font-size:.95rem;line-height:1.1}.brand span{font-size:.72rem;color:var(--ink-2)}
+.nav-h{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:14px 10px 4px}
+.nav-b{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink-2);font-size:.9rem}
+.nav-b:hover{background:var(--hover);color:var(--ink)}.nav-b.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.nav-b .ic{width:18px;text-align:center;opacity:.9}.nav-b .badge{margin-left:auto;background:var(--crit);color:#fff;border-radius:10px;font-size:.68rem;padding:1px 7px}
+.side-foot{margin-top:auto;padding:14px 8px 4px;font-size:.78rem;color:var(--ink-2)}
+.side-foot a{cursor:pointer;color:var(--accent)}
+.main-col{min-width:0}
+.topbar{position:sticky;top:0;z-index:30;background:var(--page);padding:14px 24px 12px;border-bottom:1px solid var(--border)}
+.top-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top-row h1{font-size:1.25rem;font-weight:700;letter-spacing:-.01em}.top-row .sub{color:var(--ink-2);font-size:.82rem}
+.sp{flex:1}
+.btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.85rem;color:var(--ink);white-space:nowrap}
+.btn:hover{background:var(--hover)}.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:transparent}.btn.pri:disabled{opacity:.55;cursor:default}
+.btn.sm{padding:3px 9px;font-size:.78rem}.btn.danger{color:var(--crit)}.btn.ghost{background:none;border-color:transparent;color:var(--ink-2)}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{background:none;border:0;padding:6px 11px;cursor:pointer;font-size:.82rem;color:var(--ink-2)}.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.sel,.inp,textarea.inp{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:.86rem;color:var(--ink);max-width:100%}
+textarea.inp{width:100%;resize:vertical;line-height:1.4}
+.inp:focus,.sel:focus,.cell:focus{outline:2px solid var(--accent);outline-offset:-1px}
+label.l{display:block;font-size:.74rem;color:var(--ink-2);margin:0 0 3px}
+.content{padding:20px 24px 70px;max-width:1700px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h3{font-size:.95rem;font-weight:650;margin-bottom:2px}.card .sub{color:var(--ink-2);font-size:.78rem;margin-bottom:10px}
+.card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.grid{display:grid;gap:14px;margin-bottom:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g21{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px;box-shadow:var(--shadow)}
+.tile .l{font-size:.78rem;color:var(--ink-2)}.tile .v{font-size:1.55rem;font-weight:650;letter-spacing:-.02em;margin-top:2px}.tile .d{font-size:.76rem;margin-top:2px;color:var(--ink-2)}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.72rem;font-weight:600;border:1px solid var(--border);white-space:nowrap;color:var(--ink-2)}
+.pill.ok{color:var(--good);border-color:var(--good)}.pill.warn{color:var(--warn);border-color:var(--warn)}.pill.bad{color:var(--crit);border-color:var(--crit)}.pill.blue{color:var(--accent);border-color:var(--accent)}
+.tw{overflow:auto;max-height:560px;border:1px solid var(--border);border-radius:10px}.tw.nomax{max-height:none}
+table.t{border-collapse:collapse;width:100%;font-size:.82rem}
+.t th{position:sticky;top:0;background:var(--surface-2);text-align:right;font-weight:600;color:var(--ink-2);padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap;z-index:2}
+.t th.sortable{cursor:pointer;user-select:none}.t th.s-asc::after{content:" ▲";font-size:.65rem}.t th.s-desc::after{content:" ▼";font-size:.65rem}
+.t th.l,.t td.l{text-align:left}.t th:first-child,.t td:first-child{text-align:left}
+.t td{padding:6px 10px;border-bottom:1px solid var(--grid);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t td.txt{text-align:left;white-space:normal;min-width:80px}
+.t tr:hover td{background:var(--hover)}.t tr.clk{cursor:pointer}
+.t td.nm{max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.t td.hi{color:var(--good);font-weight:650}.t td.lo{color:var(--warn);font-weight:650}
+.note{background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:.82rem;color:var(--ink-2);margin-bottom:14px}
+.note.warn{border-left-color:var(--s4)}.note b{color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:.78rem;cursor:pointer;color:var(--ink-2)}.chip.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.empty{padding:26px;text-align:center;color:var(--ink-2)}
+.split{display:grid;grid-template-columns:290px minmax(0,1fr);gap:14px;align-items:start}
+.listcol>*{flex-shrink:0}.listcol>.clist{flex-shrink:1;min-height:80px}.listcol{position:sticky;top:84px;max-height:calc(100vh - 104px);display:flex;flex-direction:column;gap:10px;padding:12px}
+.clist{overflow:auto;margin:0 -6px}
+.ci{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.86rem}
+.ci:hover{background:var(--hover)}.ci.on{background:var(--accent);color:var(--accent-ink)}.ci .n{margin-left:auto;font-size:.72rem;opacity:.75}.ci.off{opacity:.55}
+.dhead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+.dhead h2{font-size:1.35rem;letter-spacing:-.01em}
+.nameinp{font-size:1.3rem;font-weight:700;background:transparent;border:1px solid transparent;border-radius:8px;padding:2px 8px;margin-left:-8px;min-width:260px}
+.nameinp:hover,.nameinp:focus{border-color:var(--border);background:var(--surface)}
+.cell{width:100%;min-width:88px;field-sizing:content;background:transparent;border:0;border-radius:0;padding:6px 10px;font-size:.83rem;font-variant-numeric:tabular-nums}
+table.grid2{border-collapse:collapse;width:100%;font-size:.83rem}
+.grid2 th{background:var(--surface-2);font-weight:600;color:var(--ink-2);border:1px solid var(--grid);padding:0;white-space:nowrap;text-align:left}
+.grid2 th .cell{font-weight:600;color:var(--ink-2)}
+.grid2 td{border:1px solid var(--grid);padding:0;text-align:left}
+.grid2 td.vw{padding:6px 10px;white-space:nowrap}.grid2 td.vw.r{text-align:right;font-variant-numeric:tabular-nums}
+.grid2 td.x,.grid2 th.x{width:26px;min-width:26px;text-align:center;border-color:transparent;background:none}
+.xb{background:none;border:0;color:var(--ink-3);cursor:pointer;font-size:.8rem;padding:2px 6px;border-radius:5px}.xb:hover{color:var(--crit);background:var(--hover)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.rc{margin-bottom:14px}.rc .ttl{font-size:1rem;font-weight:650;background:transparent;border:1px solid transparent;border-radius:8px;padding:2px 8px;margin-left:-8px;min-width:220px}
+.rc .ttl:hover,.rc .ttl:focus{border-color:var(--border);background:var(--surface-2)}
+.bars .br{display:grid;grid-template-columns:minmax(150px,230px) 1fr 84px;align-items:center;gap:10px;padding:4px 0;font-size:.82rem}
+.bars .bt{height:10px;border-radius:5px;background:var(--grid);position:relative;overflow:hidden}.bars .bf{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--s1)}
+.bars .bf.b{background:var(--s2)}.bars .bf.lo{background:var(--s3)}.bars .bf.bad{background:var(--crit)}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars .vl{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.act{display:flex;justify-content:space-between;align-items:flex-start;gap:2px 12px;padding:8px 2px;border-bottom:1px solid var(--grid);font-size:.82rem}.act:last-child{border-bottom:0}.act .w{color:var(--ink-3);white-space:nowrap}
+.li{padding:8px 2px;border-bottom:1px solid var(--grid);font-size:.84rem;display:flex;gap:10px;align-items:baseline}.li:last-child{border-bottom:0}.li .go{margin-left:auto}
+.ul{list-style:none}.terms li{padding:3px 0;font-size:.85rem;display:flex;gap:8px}.terms li::before{content:"•";color:var(--ink-3)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:9px 16px;border-radius:9px;font-size:.84rem;max-width:90vw;z-index:2000;display:none;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#auth{position:fixed;inset:0;background:var(--page);z-index:1000;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px}
+.authbox{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;max-width:400px;width:100%}
+.authbox h2{font-size:1.15rem}.authbox .f{margin:12px 0 0}.authbox .f label{display:block;font-size:.76rem;color:var(--ink-2);margin-bottom:3px}.authbox input{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);font-size:.95rem}
+.wm{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.04em}.wm .logo{width:38px;height:38px}
+.err{color:var(--crit);font-size:.8rem;min-height:1.1em;margin:8px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1500;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal .box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;max-width:640px;width:100%;max-height:90vh;overflow:auto}
+.modal h3{font-size:1.05rem;margin-bottom:6px}
+@media (max-width:1100px){.g4,.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.g21,.g2{grid-template-columns:1fr}.split{grid-template-columns:1fr}.listcol{position:static;max-height:300px}}
+@media (max-width:820px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border)}.nav-h,.brand span{display:none}.nav-b{width:auto}.content,.topbar{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<div id="auth"><div class="authbox" id="authbox"><div class="muted">Loading…</div></div></div>
+<div class="app" id="app" style="display:none">
+<aside class="side">
+  <div class="brand"><div class="logo">K</div><div><b>Kubic Transport</b><span>Master Rate Portal</span></div></div>
+  <div id="nav"></div>
+  <div class="side-foot" id="who"></div>
+</aside>
+<div class="main-col">
+  <div class="topbar"><div class="top-row"><div><h1 id="pageTitle"></h1><div class="sub" id="pageSub"></div></div><div class="sp"></div><span class="pill" id="savestate"></span><button class="btn" id="dlbtn" style="display:none">Download data file</button><button class="btn" id="themeBtn">☾ Dark</button><button class="btn pri" id="savebtn" style="display:none">Save changes</button></div></div>
+  <div class="content" id="main"></div>
+</div>
+</div>
+<div id="toast"></div>
+<script>
+/* ===================== Import + rate parsing (no DOM) ===================== */
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && cell === "") q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function parseTSV(text) { return text.replace(/\r/g, "").replace(/\n+$/, "").split("\n").map(l => l.split("\t")); }
+const blankRow = r => r.every(c => !String(c).trim());
+const isNum = s => /^[\s$]*-?[\d,]+(\.\d+)?[\s$]*(\+*|%)?\s*$/.test(String(s)) && /\d/.test(s);
+const nid = () => Math.random().toString(36).slice(2, 9);
+
+// A sheet body (rows) -> {cards, terms, notes}
+function parseSheet(rows) {
+  const blocks = []; let cur = [];
+  rows.forEach(r => { if (blankRow(r)) { if (cur.length) blocks.push(cur); cur = []; } else cur.push(r); });
+  if (cur.length) blocks.push(cur);
+  const out = {cards: [], terms: [], notes: []}; let title = "";
+  const pushTable = (rows2, t) => {
+    // trim trailing empty columns
+    let w = Math.max(...rows2.map(r => { let n = r.length; while (n && !String(r[n - 1]).trim()) n--; return n; }));
+    rows2 = rows2.map(r => { const x = r.slice(0, w).map(c => String(c).trim()); while (x.length < w) x.push(""); return x; });
+    if (w < 2 || rows2.length < 1) { rows2.forEach(r => r.forEach(c => c && out.notes.push(c))); return; }
+    // header?
+    const r0 = rows2[0], filled = r0.filter(c => c).length, textual = r0.filter(c => c && !isNum(c)).length;
+    let hasHead = filled > 0 && textual >= Math.ceil(filled / 2) && (rows2.length === 1 || rows2[1].some(c => isNum(c) || c));
+    if (hasHead && rows2.length > 1) { // reject if row 0 looks like a data row of text pairs and row 1 has similar all-text shape... keep simple
+      const t1 = rows2[1].filter(c => c && !isNum(c)).length, f1 = rows2[1].filter(c => c).length;
+      if (textual === filled && t1 === f1 && f1 === filled && rows2.length > 2 && false) hasHead = false;
+    }
+    const cols = hasHead ? r0.map((c, i) => c || "") : r0.map((_, i) => "Column " + (i + 1));
+    const data = (hasHead ? rows2.slice(1) : rows2).filter(r => !blankRow(r));
+    if (!data.length) { r0.forEach(c => c && out.notes.push(c)); if (t || title) out.notes.push(t || title); title = ""; return; }
+    out.cards.push({id: nid(), title: t || title || "Rates", cols, rows: data, note: ""}); title = "";
+  };
+  blocks.forEach(b => {
+    // remove leading empty columns
+    let first = Infinity; b.forEach(r => { const i = r.findIndex(c => String(c).trim()); if (i >= 0 && i < first) first = i; });
+    b = b.map(r => r.slice(first));
+    const filledPer = b.map(r => r.filter(c => String(c).trim()).length);
+    const f0 = String(b[0].find(c => String(c).trim()) || "").trim();
+    if (/^terms\s*(&|and)\s*conditions/i.test(f0)) { b.slice(1).forEach(r => { const t = r.map(c => String(c).trim()).filter(Boolean).join(" ").trim(); if (t) out.terms.push(t); }); return; }
+    if (filledPer.every(n => n <= 1)) { // titles / notes
+      const lines = b.map(r => r.map(c => String(c).trim()).filter(Boolean).join(" ")).filter(Boolean);
+      if (lines.length === 1 && lines[0].length <= 90) title = lines[0]; else { lines.forEach(l => out.notes.push(l)); }
+      return;
+    }
+    let t = "";
+    if (filledPer[0] === 1 && b.length > 1 && filledPer[1] >= 2) { t = String(b[0].find(c => String(c).trim())).trim(); b = b.slice(1); }
+    // split horizontally on fully-empty columns when the right-hand part starts with a text header
+    const W = Math.max(...b.map(r => r.length)); const colEmpty = i => b.every(r => !String(r[i] || "").trim());
+    const segs = []; let s = 0;
+    for (let i = 0; i <= W; i++) { if (i === W || colEmpty(i)) { if (i > s) segs.push([s, i]); s = i + 1; } }
+    const merged = [];
+    segs.forEach(sg => { const prev = merged[merged.length - 1];
+      const firstRow = b.find(r => r.slice(sg[0], sg[1]).some(c => String(c).trim())); const firstCell = firstRow ? String(firstRow.slice(sg[0], sg[1]).find(c => String(c).trim()) || "").trim() : "";
+      const headTop = b[0].slice(sg[0], sg[1]).some(c => String(c).trim() && !isNum(c));
+      if (prev && !(headTop && !isNum(firstCell))) prev[1] = sg[1]; else merged.push(sg.slice()); });
+    merged.forEach((sg, k) => { const part = b.map(r => { const x = r.slice(sg[0], sg[1]); while (x.length < sg[1] - sg[0]) x.push(""); return x; }).filter(r => !blankRow(r)); if (part.length) pushTable(part, k === 0 ? t : ""); });
+  });
+  return out;
+}
+const STD_TERMS_KEY = t => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Whole export ("## Sheet name: X" sections) -> customers
+function parseExport(text) {
+  const parts = text.split(/^## Sheet name:\s*/m).slice(1); const customers = [];
+  parts.forEach(p => { const nl = p.indexOf("\n"); const name = p.slice(0, nl).trim(); const body = p.slice(nl + 1);
+    const sh = parseSheet(parseCSV(body));
+    customers.push({id: nid(), name, status: "active", tags: "", contact: "", notes: sh.notes.join("\n"), terms: sh.terms, review: "", updated: "", cards: sh.cards}); });
+  return customers;
+}
+
+/* ---- rate + lane understanding (used for finder / compare / checks) ---- */
+const ZONES = {SYD:"SYD", SYDNEY:"SYD", "SYDNEY METRO":"SYD", MEL:"MEL", MELB:"MEL", MELBOURNE:"MEL", "MELBOURNE METRO":"MEL", BNE:"BNE", BRISBANE:"BNE", "BRISBANE METRO":"BNE", ADL:"ADL", ADELAIDE:"ADL", "ADELAIDE METRO":"ADL", PER:"PER", PERTH:"PER", "PERTH METRO":"PER", CBR:"CBR", CANBERRA:"CBR", NEWCASTLE:"NTL", NEWC:"NTL"};
+const HUBS = ["SYD", "MEL", "BNE", "ADL", "PER"];
+const zoneOf = s => { const u = String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return ZONES[u] || ZONES[u.replace(/ METRO$/, "")] || u; };
+function parseRate(s) { const t = String(s || "").replace(/[\s$,]/g, "").replace(/\++$/, "").replace(/\+$/, ""); return /^\d+(\.\d+)?$/.test(t) ? +t : null; }
+function vehKey(h) { const u = String(h || "").toUpperCase(); if (/B[\s-]?DOUBLE|BDOUBLE|(^|[^A-Z])BD([^A-Z]|$)/.test(u)) return "B-DOUBLE"; if (/SEMI|SINGLE/.test(u)) return "SEMI"; return null; }
+const hdrFrom = h => /sender|pick ?up|origin|from|source|^ex\b|^lane \(ex/i.test(h);
+const hdrTo = h => /receiver|deliver|destination|^to$|^dest/i.test(h);
+const LANE_RX = /([A-Za-z]{2,}(?: [A-Za-z]+)?)\s*(?:>|\bto\b)\s*([A-Za-z]{2,}(?: [A-Za-z]+)?)/i;
+function laneFromText(s) { const m = String(s || "").match(/\b([A-Za-z]{2,})\s*>\s*([A-Za-z]{2,})/) || String(s || "").match(/\b(NSW|VIC|QLD|SA|WA|NT|TAS|ACT)\s+TO\s+(NSW|VIC|QLD|SA|WA|NT|TAS|ACT)\b/i); return m ? [zoneOf(m[1]), zoneOf(m[2])] : null; }
+function cardLanes(cust, card) {
+  const cols = card.cols.map(c => String(c || "")); const recs = [];
+  const fixedFrom = (cols[0].match(/^(.+?)\s+to:?$/i) || [])[1];
+  let fi = cols.findIndex(hdrFrom), ti = cols.findIndex(hdrTo);
+  if (fi === ti) { fi = -1; ti = -1; }
+  const li = cols.findIndex(c => /^lane\b/i.test(c) || /\blane$/i.test(c) || /^lane \//i.test(c));
+  const rateI = cols.findIndex(c => /^rate\b/i.test(c)); const vehI = cols.findIndex(c => /^(description|vehicle|type|equipment)$/i.test(c));
+  const vehCols = cols.map((c, i) => [i, vehKey(c)]).filter(x => x[1] && x[0] !== fi && x[0] !== ti);
+  card.rows.forEach((row, ri) => {
+    let from = null, to = null;
+    if (fixedFrom) { from = zoneOf(fixedFrom); to = zoneOf(row[0]); }
+    else {
+      let lt = null; if (li >= 0) lt = laneFromText(row[li]); if (!lt) { for (let i = 0; i < Math.min(row.length, 3); i++) if (i !== fi && i !== ti) { lt = laneFromText(row[i]); if (lt) break; } }
+      if (lt) { [from, to] = lt; } else if (fi >= 0 && ti >= 0) { from = zoneOf(row[fi]); to = zoneOf(row[ti]); if (!row[fi] || !row[ti]) from = to = null; }
+    }
+    if (!from || !to) return;
+    const rec = {cust: cust.name, custId: cust.id, card: card.title, cardId: card.id, ri, from, to, semi: null, bd: null, other: []};
+    if (vehI >= 0 && rateI >= 0 && vehKey(row[vehI])) { const v = vehKey(row[vehI]), r = parseRate(row[rateI]); if (r != null) { if (v === "SEMI") rec.semi = r; else rec.bd = r; } }
+    else vehCols.forEach(([i, v]) => { const r = parseRate(row[i]); if (r == null) return; if (v === "SEMI" && rec.semi == null) rec.semi = r; else if (v === "B-DOUBLE" && rec.bd == null) rec.bd = r; });
+    const skip = new Set([fi, ti, li, 0, rateI, vehI, ...vehCols.map(x => x[0])]);
+    row.forEach((c, i) => { if (skip.has(i) || rec.other.length >= 4) return; const r = parseRate(c); if (r != null && cols[i] && !/^column \d+$/i.test(cols[i]) && !/transit|time|days|lead|%|fuel|distance|km/i.test(cols[i]) && !hdrFrom(cols[i]) && !hdrTo(cols[i])) rec.other.push({h: cols[i], v: r}); });
+    if (rec.semi == null && rec.bd == null && !rec.other.length) return;
+    recs.push(rec);
+  });
+  return recs;
+}
+function allLanes(customers) { const out = []; customers.forEach(c => c.cards.forEach(k => { try { out.push(...cardLanes(c, k)); } catch (e) {} })); return out; }
+const laneKey = r => r.from + ">" + r.to;
+const med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+// rates far from the middle of everything else on the same lane/vehicle (typos, or a stale rate)
+function outliers(recs) {
+  const g = {}; recs.forEach(r => ["semi", "bd"].forEach(v => { if (r[v] != null && HUBS.includes(r.from) && HUBS.includes(r.to)) (g[laneKey(r) + "|" + v] = g[laneKey(r) + "|" + v] || []).push(r); }));
+  const out = []; Object.keys(g).forEach(k => { const rs = g[k]; if (rs.length < 4) return; const [lane, v] = k.split("|"); const m = med(rs.map(r => r[v]));
+    rs.forEach(r => { const x = r[v]; if (x < m * 0.55 || x > m * 1.8) out.push({rec: r, lane, veh: v === "semi" ? "Semi" : "B-Double", value: x, median: m, n: rs.length}); }); });
+  return out.sort((a, b) => Math.abs(Math.log(b.value / b.median)) - Math.abs(Math.log(a.value / a.median)));
+}
+/* ===================== Core ===================== */
+const DEFAULT_REPO = {owner:"cgroth87", repo:"kubic-dashboards", branch:"main", path:"rate-portal-data.json"};
+const PBKDF2_ITER = 250000, VER = "1.0";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const todayIso = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const fmtD = s => { if (!s) return "—"; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return d + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1] + " " + y; };
+const money = n => n == null ? "—" : "$" + Math.round(n).toLocaleString("en-AU");
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", msg.length > 70 ? 9000 : 3200); }
+
+/* ---- crypto (same scheme as the other Kubic tools: one data key, wrapped per user) ---- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function pwKey(password, salt, iter) { const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:iter, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]); }
+const aesKey = raw => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt","decrypt"]);
+async function seal(key, bytes) { const iv = rnd(12); const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, bytes); return {iv:b64(iv), ct:b64(ct)}; }
+async function open(key, box) { return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(box.iv)}, key, unb64(box.ct))); }
+async function makeUser(username, name, role, password, dataKeyRaw, mustChange) { const salt = rnd(16); const k = await pwKey(password, salt, PBKDF2_ITER); return {u:username.trim().toLowerCase(), name:name.trim(), role, salt:b64(salt), iter:PBKDF2_ITER, wrap:await seal(k, dataKeyRaw), mustChange:!!mustChange}; }
+const normCode = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+async function makeRecovery(rec) { const raw = Array.from(rnd(20), b => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""); const salt = rnd(16); rec.rsalt = b64(salt); rec.rwrap = await seal(await pwKey(raw, salt, PBKDF2_ITER), keyRaw); return raw.match(/.{5}/g).join("-"); }
+function showCode(code) {
+  const o = document.createElement("div"); o.className = "modal";
+  o.innerHTML = `<div class="box" style="max-width:460px"><h3>Your recovery code</h3><p class="muted small">Keep this somewhere safe. If you forget your password, this code is the only way to set a new one yourself — it is not shown again. Making a new code cancels the old one.</p>
+    <div style="font:600 18px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--page);border:1px solid var(--accent);border-radius:8px;padding:14px;text-align:center;user-select:all;margin-top:12px" id="rc_code">${code}</div>
+    <div style="display:flex;margin-top:16px;justify-content:space-between"><button class="btn" id="rc_copy">Copy code</button><button class="btn pri" id="rc_ok">I have saved it</button></div></div>`;
+  document.body.appendChild(o);
+  $("#rc_copy", o).onclick = async () => { try { await navigator.clipboard.writeText(code); toast("Code copied"); } catch (e) { toast("Select the code and copy it by hand"); } };
+  $("#rc_ok", o).onclick = () => o.remove();
+}
+function modal(html, mount) { const o = document.createElement("div"); o.className = "modal"; o.innerHTML = `<div class="box">${html}</div>`; document.body.appendChild(o); o.addEventListener("mousedown", e => { if (e.target === o) o.remove(); }); mount && mount(o); return o; }
+
+/* ---- state ---- */
+let repo = Object.assign({}, DEFAULT_REPO);
+try { const m = location.hostname.match(/^(.+)\.github\.io$/); if (m) { repo.owner = m[1]; const seg = location.pathname.split("/").filter(Boolean); if (seg.length > 1 || (seg.length === 1 && !/\.html?$/.test(seg[0]))) repo.repo = seg[0]; }
+  Object.assign(repo, JSON.parse(localStorage.getItem("krp_repo") || "{}")); } catch (e) {}
+let file = null, fileSha = null, keyRaw = null, me = null, D = null, dirty = false, unsynced = false, view = "home", REV = 0;
+const touched = new Set();           // customers edited since the last save (for the activity log)
+const can = what => me && me.role === "admin";
+const getTok = () => { try { return localStorage.getItem("krp_tok") || ""; } catch (e) { return ""; } };
+
+const STD_TERMS = ["All prices exclude GST", "All rates are exclusive of Fuel Levy", "Additional Drop - incur an additional fee & subject to approval", "BD Splitting Trailer - incur an additional fee & subject to approval", "Hold Overs (24 Hours) - incur a $500+ fee", "2 hours free time applicable to both SEMI/BDOUBLE load/unload", "Demurrage applied thereafter in 15min increments at - SEMI $100p/h / BDOUBLES $130+ p/h", "Cancellations of load must be communicated at least 12 hours prior to scheduled time of collection, in which case the full trip cost will be charged out as a futile charge, unless the vehicle secures an alternate load and its work schedule is not compromised"];
+function seedData() { return {v:1, customers:[], log:[], settings:{company:"Kubic Transport PTY LTD", abn:"ABN 78 613 309 489", address:"11 Leader Street, Truganina VIC 3029", web:"www.kubic.com.au", email:"bdm@kubic.com.au", phone:"0428 279 523", stdTerms:STD_TERMS.slice(), reviewMonths:12}}; }
+function logit(msg) { D.log = D.log || []; D.log.unshift({t:new Date().toISOString(), by:me ? (me.name || me.u) : "", msg}); if (D.log.length > 400) D.log.length = 400; }
+
+/* ---- GitHub storage ---- */
+const apiUrl = () => `https://api.github.com/repos/${repo.owner}/${repo.repo}/contents/${repo.path}`;
+async function fetchRemote(token) {
+  try { const h = {Accept:"application/vnd.github+json"}; if (token) h.Authorization = "Bearer " + token;
+    const r = await fetch(apiUrl() + "?ref=" + encodeURIComponent(repo.branch) + "&t=" + Date.now(), {headers:h, cache:"no-store"});
+    if (r.status === 404) return {missing:true};
+    if (r.ok) { const j = await r.json(); return {file:JSON.parse(dec.decode(unb64(j.content.replace(/\n/g, "")))), sha:j.sha}; } } catch (e) {}
+  try { const r = await fetch(repo.path + "?t=" + Date.now(), {cache:"no-store"}); if (r.ok) return {file:await r.json(), sha:null}; if (r.status === 404) return {missing:true}; } catch (e) {}
+  return {error:true};
+}
+async function pushRemote(token, message) {
+  const body = {message, content:b64(enc.encode(JSON.stringify(file, null, 1))), branch:repo.branch}; if (fileSha) body.sha = fileSha;
+  const r = await fetch(apiUrl(), {method:"PUT", headers:{Accept:"application/vnd.github+json", Authorization:"Bearer " + token, "Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; try { e.gh = (await r.json()).message || ""; } catch (x) { e.gh = ""; } throw e; }
+  fileSha = (await r.json()).content.sha;
+}
+let saveErr = null;
+async function save(message) {
+  if (touched.size) { const names = [...touched].map(id => (D.customers.find(c => c.id === id) || {}).name).filter(Boolean); if (names.length) logit("Edited " + names.slice(0, 4).join(", ") + (names.length > 4 ? " +" + (names.length - 4) + " more" : "")); touched.clear(); }
+  file.rev = (file.rev || 0) + 1; file.savedAt = new Date().toISOString(); file.savedBy = me.name || me.u;
+  file.box = await seal(await aesKey(keyRaw), enc.encode(JSON.stringify(D)));
+  localStorage.setItem("krp_file", JSON.stringify(file)); dirty = false;
+  const tok = getTok();
+  if (!tok) { unsynced = true; render(); toast("Saved in this browser only — add a GitHub token in Settings to share with other users"); return; }
+  try { if (!fileSha) { const cur = await fetchRemote(tok); if (cur.sha) fileSha = cur.sha; }
+    await pushRemote(tok, message || ("Rate portal updated by " + file.savedBy)); unsynced = false; saveErr = null; toast("Saved to GitHub");
+  } catch (e) { unsynced = true; saveErr = {status:e.status || 0, gh:e.gh || ""}; if (e.status === 409 || e.status === 422) localStorage.removeItem("krp_file");
+    toast(e.status === 409 || e.status === 422 ? "Someone else saved first — reload the page, then redo your change" : e.status === 401 || e.status === 403 || e.status === 404 ? "GitHub refused the save — open Settings and press Test and save token" : "Could not reach GitHub — saved in this browser only"); }
+  render();
+}
+function downloadFile() { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], {type:"application/json"})); a.download = repo.path.split("/").pop(); a.click(); }
+function markDirty(cid) { dirty = true; REV++; if (cid) touched.add(cid); const b = $("#savebtn"); if (b) { b.disabled = false; b.textContent = "Save changes"; } const s = $("#savestate"); if (s) { s.className = "pill warn"; s.textContent = "Unsaved changes"; } }
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---- sign in ---- */
+const wmark = '<div class="wm"><div class="logo">K</div><div>KUBIC<div style="font-size:.7rem;font-weight:600;color:var(--ink-2);letter-spacing:.08em">MASTER RATE PORTAL</div></div></div>';
+async function boot() {
+  const box = $("#authbox"); const res = await fetchRemote();
+  let local = null; try { local = JSON.parse(localStorage.getItem("krp_file") || "null"); } catch (e) {}
+  if (res.file) { file = res.file; fileSha = res.sha; if (local && (local.rev || 0) > (file.rev || 0)) { file = local; unsynced = true; } } else if (local) { file = local; unsynced = true; }
+  if (!file) {
+    box.innerHTML = wmark + `<h2 style="margin-top:18px">First-time setup</h2>
+      <p class="muted small" style="margin-top:4px">${res.error ? "Could not reach the data file on GitHub. If this portal has already been set up, check your connection and reload rather than setting up again." : "No data file exists yet. Create the master login — you can add other users afterwards."}</p>
+      <div class="f"><label>Your name</label><input id="s_name" value="Carl Groth"></div>
+      <div class="f"><label>Username</label><input id="s_user" value="carl" autocapitalize="none"></div>
+      <div class="f"><label>Password (10+ characters)</label><input id="s_pw" type="password"></div>
+      <div class="f"><label>Confirm password</label><input id="s_pw2" type="password"></div>
+      <div class="f"><label>Import your rates now (optional) — the Google Sheets export, .txt or .csv</label><input id="s_file" type="file" accept=".txt,.csv,text/*"></div>
+      <div class="f"><label>GitHub token (optional — can be added later in Settings)</label><input id="s_tok" type="password" placeholder="github_pat_…"></div>
+      <div class="err" id="a_err"></div><button class="btn pri" id="s_go" style="width:100%;padding:10px">Create and sign in</button>
+      <p class="muted small" style="margin-top:12px">Data file: ${esc(repo.owner)}/${esc(repo.repo)}/${esc(repo.path)} (encrypted)</p>`;
+    $("#s_go").onclick = async () => {
+      const name = $("#s_name").value, u = $("#s_user").value.trim().toLowerCase(), pw = $("#s_pw").value;
+      if (!u || !name.trim()) return $("#a_err").textContent = "Enter a name and username.";
+      if (pw.length < 10) return $("#a_err").textContent = "Password must be at least 10 characters.";
+      if (pw !== $("#s_pw2").value) return $("#a_err").textContent = "Passwords do not match.";
+      $("#s_go").disabled = true; keyRaw = rnd(32); D = seedData();
+      const f = $("#s_file").files[0]; let imported = 0;
+      if (f) { try { const cs = parseExport(await f.text()); D.customers = cs; imported = cs.length; if (!imported) { $("#a_err").textContent = "That file has no \"## Sheet name:\" sections — pick the rates export, or leave it empty and import later."; $("#s_go").disabled = false; return; } } catch (e) { $("#a_err").textContent = "Could not read that file."; $("#s_go").disabled = false; return; } }
+      const tk = $("#s_tok").value.trim(); if (tk) localStorage.setItem("krp_tok", tk);
+      file = {v:1, rev:0, users:[await makeUser(u, name, "admin", pw, keyRaw)]}; me = file.users[0]; const code = await makeRecovery(me);
+      logit(imported ? "Portal set up — imported " + imported + " customers from the rate sheets" : "Portal set up"); startSession(); enter(); await save("Rate portal set up"); showCode(code);
+    };
+    return;
+  }
+  const sess = (() => { try { return JSON.parse(sessionStorage.getItem("krp_sess") || "null"); } catch (e) { return null; } })();
+  if (sess) { try { keyRaw = unb64(sess.k); D = JSON.parse(dec.decode(await open(await aesKey(keyRaw), file.box))); me = file.users.find(x => x.u === sess.u); if (me) return enter(); } catch (e) { sessionStorage.removeItem("krp_sess"); } }
+  box.innerHTML = wmark + `<h2 style="margin-top:18px">Sign in</h2>
+    <div class="f"><label>Username</label><input id="l_user" autocapitalize="none" autocomplete="username"></div>
+    <div class="f"><label>Password</label><input id="l_pw" type="password" autocomplete="current-password"></div>
+    <div class="err" id="a_err"></div><button class="btn pri" id="l_go" style="width:100%;padding:10px">Sign in</button>
+    <p class="small" style="margin:14px 0 0;text-align:center"><a id="l_forgot" style="cursor:pointer">Forgot password?</a></p>`;
+  $("#l_forgot").onclick = () => { forgotScreen.u = $("#l_user").value.trim(); forgotScreen(); };
+  const go = async () => {
+    const u = $("#l_user").value.trim().toLowerCase(), pw = $("#l_pw").value; const rec = file.users.find(x => x.u === u);
+    $("#l_go").disabled = true; $("#a_err").textContent = "";
+    try { if (!rec) { await pwKey(pw, rnd(16), PBKDF2_ITER); throw 0; }
+      keyRaw = await open(await pwKey(pw, unb64(rec.salt), rec.iter), rec.wrap);
+      D = JSON.parse(dec.decode(await open(await aesKey(keyRaw), file.box))); me = rec; startSession();
+      if (rec.mustChange) return forceChange(); enter();
+    } catch (e) { $("#a_err").textContent = "Incorrect username or password."; $("#l_go").disabled = false; }
+  };
+  $("#l_go").onclick = go; $("#l_pw").onkeydown = e => { if (e.key === "Enter") go(); }; $("#l_user").focus();
+}
+function forceChange() {
+  $("#authbox").innerHTML = wmark + `<h2 style="margin-top:18px">Choose your own password</h2><p class="muted small">You signed in with a temporary password. Set a new one to continue.</p>
+    <div class="f"><label>New password (10+ characters)</label><input id="c_pw" type="password"></div><div class="f"><label>Confirm</label><input id="c_pw2" type="password"></div><div class="err" id="a_err"></div>
+    <button class="btn pri" id="c_go" style="width:100%;padding:10px">Save password</button>`;
+  $("#c_go").onclick = async () => { const pw = $("#c_pw").value; if (pw.length < 10) return $("#a_err").textContent = "Password must be at least 10 characters."; if (pw !== $("#c_pw2").value) return $("#a_err").textContent = "Passwords do not match.";
+    await setPassword(me, pw, false); const code = await makeRecovery(me); enter(); await save("Password changed for " + me.u); showCode(code); };
+}
+function forgotScreen() {
+  const admins = file.users.filter(x => x.role === "admin").map(x => x.name);
+  $("#authbox").innerHTML = wmark + `<h2 style="margin-top:18px">Forgot your password?</h2><p class="muted small">Enter your username and the recovery code you were given, then choose a new password.</p>
+    <div class="f"><label>Username</label><input id="f_user" autocapitalize="none"></div><div class="f"><label>Recovery code</label><input id="f_code" autocapitalize="characters" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></div>
+    <div class="f"><label>New password (10+ characters)</label><input id="f_pw" type="password" autocomplete="new-password"></div><div class="f"><label>Confirm new password</label><input id="f_pw2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="a_err"></div><button class="btn pri" id="f_go" style="width:100%;padding:10px">Set new password</button>
+    <p class="muted small" style="margin-top:14px"><b>No recovery code?</b> Ask the master user${admins.length ? " (" + esc(admins.join(", ")) + ")" : ""} to reset your password from Users. They will give you a temporary password.</p><p class="small" style="margin:10px 0 0"><a id="f_back" style="cursor:pointer">Back to sign in</a></p>`;
+  $("#f_user").value = forgotScreen.u || ""; $("#f_back").onclick = () => location.reload();
+  $("#f_go").onclick = async () => { const u = $("#f_user").value.trim().toLowerCase(), code = normCode($("#f_code").value), pw = $("#f_pw").value, err = $("#a_err"); const rec = file.users.find(x => x.u === u);
+    if (pw.length < 10) return err.textContent = "Password must be at least 10 characters."; if (pw !== $("#f_pw2").value) return err.textContent = "Passwords do not match."; $("#f_go").disabled = true; err.textContent = "";
+    try { if (!rec || !rec.rwrap) { await pwKey(code, rnd(16), PBKDF2_ITER); throw 0; } keyRaw = await open(await pwKey(code, unb64(rec.rsalt), PBKDF2_ITER), rec.rwrap); D = JSON.parse(dec.decode(await open(await aesKey(keyRaw), file.box))); me = rec; }
+    catch (e) { err.textContent = "That username and recovery code do not match."; $("#f_go").disabled = false; return; }
+    await setPassword(me, pw, false); startSession(); enter(); await save("Password reset with recovery code for " + me.u); toast("Password changed"); };
+}
+async function setPassword(rec, pw, mustChange) { const n = await makeUser(rec.u, rec.name, rec.role, pw, keyRaw, mustChange); Object.assign(rec, n); }
+function startSession() { sessionStorage.setItem("krp_sess", JSON.stringify({u:me.u, k:b64(keyRaw)})); }
+function signOut() { if (dirty && !confirm("You have unsaved changes. Sign out anyway?")) return; dirty = false; sessionStorage.removeItem("krp_sess"); location.reload(); }
+function enter() {
+  const def = seedData(); D.settings = Object.assign(def.settings, D.settings || {}); D.customers = D.customers || []; D.log = D.log || [];
+  D.customers.forEach(c => { c.cards = c.cards || []; c.terms = c.terms || []; c.tags = c.tags || ""; c.status = c.status || "active"; });
+  $("#auth").style.display = "none"; $("#app").style.display = "grid"; bindShell(); render();
+}
+
+/* ---- shell ---- */
+const NAV = [["home","Home","◧"],["customers","Customers","▣"],["finder","Lane finder","⌕"],["compare","Compare lanes","⇄"],["users","Users & account","☺"],["settings","Settings","⚙",true]];
+function bindShell() {
+  $("#nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { view = b.dataset.v; render(); window.scrollTo(0, 0); } };
+  $("#savebtn").onclick = () => save(); $("#dlbtn").onclick = downloadFile;
+  const th = localStorage.getItem("krp_theme") || "dark"; setTheme(th);
+  $("#themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem("krp_theme", t); $("#themeBtn").textContent = t === "dark" ? "☀ Light" : "☾ Dark"; }
+const TITLES = {home:["Home","Overview, what needs attention and where rates sit against the market"], customers:["Customers","Rates, lanes, notes and terms for each customer"], finder:["Lane finder","Search every customer's rates by lane, vehicle or any word"], compare:["Compare lanes","See what each customer pays on the same lane"], users:["Users & account","Your password and who can sign in"], settings:["Settings","Sharing, import / export, standard terms and the activity log"]};
+function render() {
+  if (view === "settings" && !can()) view = "home";
+  $("#nav").innerHTML = NAV.filter(n => !n[3] || can()).map(n => `<button class="nav-b ${view === n[0] ? "on" : ""}" data-v="${n[0]}"><span class="ic">${n[2]}</span>${n[1]}</button>`).join("");
+  $("#who").innerHTML = `<b style="color:var(--ink)">${esc(me.name)}</b><br>${can() ? "Master — can edit" : "Viewer — read only"}<br><a id="so">Sign out</a><div class="tiny" style="margin-top:10px;color:var(--ink-3)">Rate Portal v${VER}</div>`; $("#so").onclick = signOut;
+  const st = dirty ? ["warn","Unsaved changes"] : unsynced ? ["warn","Saved in this browser only"] : ["ok","Saved to GitHub"]; const s = $("#savestate"); s.className = "pill " + st[0]; s.textContent = st[1];
+  $("#pageTitle").textContent = TITLES[view][0]; $("#pageSub").textContent = TITLES[view][1] + (file.savedAt ? " · last saved " + new Date(file.savedAt).toLocaleString("en-AU", {dateStyle:"medium", timeStyle:"short"}) + " by " + (file.savedBy || "") : "");
+  $("#savebtn").style.display = can() ? "" : "none"; $("#savebtn").disabled = !dirty; $("#savebtn").textContent = dirty ? "Save changes" : "Saved";
+  $("#dlbtn").style.display = unsynced && !dirty && can() ? "" : "none";
+  const fn = {home:vHome, customers:vCustomers, finder:vFinder, compare:vCompare, users:vUsers, settings:vSettings}[view];
+  const mn = $("#main"); mn.onclick = mn.oninput = mn.onchange = mn.onpaste = mn.onkeydown = null;
+  mn.innerHTML = fn(); const b = {home:bHome, customers:bCustomers, finder:bFinder, compare:bCompare, users:bUsers, settings:bSettings}[view]; b && b();
+}
+const LANES = () => { if (!LANES.c || LANES.c.rev !== REV) LANES.c = {rev:REV, recs:allLanes(D.customers)}; return LANES.c.recs; };
+const openCust = id => { view = "customers"; vc.sel = id; render(); window.scrollTo(0, 0); };
+/* ===================== Shared bits ===================== */
+const VEH = {semi:"Semi", bd:"B-Double"};
+const reviewState = c => { if (!c.review) return {t:"No review date", cls:""}; const mo = (Date.now() - new Date(c.review + "T00:00:00").getTime()) / 2629800000; return mo > (D.settings.reviewMonths || 12) ? {t:"Review overdue · " + fmtD(c.review), cls:"bad"} : {t:"Reviewed " + fmtD(c.review), cls:"ok"}; };
+const custName = id => (D.customers.find(c => c.id === id) || {}).name || "";
+function groupMarket(recs) { const g = {}; recs.forEach(r => ["semi","bd"].forEach(v => { if (r[v] != null && HUBS.includes(r.from) && HUBS.includes(r.to)) (g[laneKey(r) + "|" + v] = g[laneKey(r) + "|" + v] || []).push(r); })); return g; }
+// rates sitting below the middle of the rest of the market on the same lane
+function opportunities(recs, onlyCust) {
+  const g = groupMarket(recs), out = [];
+  Object.keys(g).forEach(k => { const rs = g[k]; if (rs.length < 4) return; const [lane, v] = k.split("|");
+    rs.forEach(r => { if (onlyCust && r.custId !== onlyCust) return; const others = rs.filter(x => x.custId !== r.custId).map(x => x[v]); if (others.length < 3) return; const m = med(others), x = r[v];
+      out.push({rec:r, lane, veh:VEH[v], value:x, median:m, gap:m - x, pct:(x - m) / m, n:others.length}); }); });
+  return out;
+}
+const allByCust = recs => { const m = {}; recs.forEach(r => m[r.custId] = (m[r.custId] || 0) + 1); return m; };
+function sortTable(el, rows, cols, state) { /* tiny helper: cols = [{h, f(row), v(row), cls}] */ }
+
+/* ===================== Home ===================== */
+function vHome() {
+  const recs = LANES(), outs = outliers(recs), cs = D.customers, act = cs.filter(c => c.status === "active");
+  const lc = allByCust(recs), noCards = cs.filter(c => !c.cards.length && c.status === "active"), over = cs.filter(c => reviewState(c).cls === "bad"), never = cs.filter(c => !c.review && c.status === "active");
+  const opp = opportunities(recs).filter(o => o.pct <= -0.1 && o.value >= o.median * 0.55).sort((a, b) => b.gap - a.gap).slice(0, 12);
+  const tile = (l, v, d) => `<div class="tile"><div class="l">${l}</div><div class="v num">${v}</div><div class="d">${d}</div></div>`;
+  let h = `<div class="grid g4">${tile("Customers", act.length, cs.length - act.length + " inactive / prospect")}${tile("Rate cards", cs.reduce((a, c) => a + c.cards.length, 0), "tables of rates, across all customers")}${tile("Lane rates", recs.length, Object.keys(lc).length + " customers with lane rates")}${tile("Reviews", over.length ? over.length + " overdue" : never.length + " not dated", over.length ? "past " + (D.settings.reviewMonths || 12) + " months" : "set a review date on each customer")}</div>`;
+  const att = [];
+  if (outs.length) att.push(`<div class="li"><span class="pill bad">Check</span><span><b>${outs.length} rate${outs.length > 1 ? "s" : ""} far from the market</b> on the same lane — likely typos or stale. ${outs.slice(0, 3).map(o => `<a data-open="${o.rec.custId}" style="cursor:pointer">${esc(o.rec.cust)}</a> ${o.lane.replace(">", "→")} ${o.veh} ${money(o.value)} (median ${money(o.median)})`).join("; ")}</span></div>`);
+  if (over.length) att.push(`<div class="li"><span class="pill bad">Review</span><span><b>${over.length} customer${over.length > 1 ? "s" : ""} overdue for a rate review</b>: ${over.slice(0, 5).map(c => `<a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a>`).join(", ")}</span></div>`);
+  if (never.length) att.push(`<div class="li"><span class="pill warn">Dates</span><span><b>${never.length} active customers have no review date.</b> Open a customer and press “Mark reviewed today” once its rates are confirmed current.</span></div>`);
+  if (noCards.length) att.push(`<div class="li"><span class="pill warn">Empty</span><span><b>${noCards.length} active customer${noCards.length > 1 ? "s" : ""} with no rates</b>: ${noCards.slice(0, 6).map(c => `<a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a>`).join(", ")}</span></div>`);
+  if (!att.length) att.push('<div class="empty">Nothing needs attention.</div>');
+  h += `<div class="grid g21"><div class="card"><h3>Needs attention</h3><div class="sub">Data checks run on every customer's rates</div>${att.join("")}</div>
+    <div class="card"><h3>Recent activity</h3><div class="sub">Every save is logged</div>${(D.log || []).slice(0, 8).map(l => `<div class="act"><span>${esc(l.msg)}<div class="tiny muted">${esc(l.by)}</div></div><span class="w tiny">${new Date(l.t).toLocaleDateString("en-AU", {day:"numeric", month:"short"})}</span></div>`).join("") || '<div class="empty">No activity yet.</div>'}</div></div>`;
+  h += `<div class="card" style="margin-bottom:14px"><h3>Repricing opportunities</h3><div class="sub">Hub-to-hub lanes where a customer's rate is 10%+ below the middle of everyone else's. Check equipment, volumes and contract terms before acting.</div>
+    ${opp.length ? `<div class="tw nomax"><table class="t"><thead><tr><th>Customer</th><th class="l">Rate card</th><th>Lane</th><th>Vehicle</th><th>Their rate</th><th>Market median</th><th>Gap</th><th>%</th></tr></thead><tbody>${opp.map(o => `<tr class="clk" data-open="${o.rec.custId}"><td class="nm">${esc(o.rec.cust)}</td><td class="l nm">${esc(o.rec.card)}</td><td>${o.lane.replace(">", "→")}</td><td>${o.veh}</td><td>${money(o.value)}</td><td>${money(o.median)}</td><td class="lo">${money(o.gap)}</td><td class="lo">${Math.round(o.pct * 100)}%</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Not enough comparable lanes yet.</div>'}</div>`;
+  h += `<div class="card"><div class="card-h"><div><h3>All customers</h3><div class="sub" style="margin:0">Click a customer to open its rates</div></div></div><div class="tw"><table class="t"><thead><tr><th>Customer</th><th class="l">Status</th><th class="l">Tags</th><th>Rate cards</th><th>Lane rates</th><th class="l">Review</th><th class="l">Last edited</th></tr></thead><tbody>
+    ${cs.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => { const r = reviewState(c); return `<tr class="clk" data-open="${c.id}"><td class="nm"><b>${esc(c.name)}</b></td><td class="l"><span class="pill ${c.status === "active" ? "ok" : ""}">${c.status}</span></td><td class="l muted">${esc(c.tags)}</td><td>${c.cards.length}</td><td>${lc[c.id] || 0}</td><td class="l"><span class="${r.cls === "bad" ? "bad" : r.cls === "ok" ? "good" : "muted"}">${r.t}</span></td><td class="l muted">${c.updated ? fmtD(c.updated) : "—"}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+  return h;
+}
+function bHome() { $("#main").onclick = e => { const o = e.target.closest("[data-open]"); if (o) openCust(o.dataset.open); }; }
+
+/* ===================== Customers ===================== */
+const vc = {sel:null, q:"", st:"active"};
+function custListHtml() {
+  const q = vc.q.toLowerCase(), lc = allByCust(LANES());
+  const list = D.customers.filter(c => (vc.st === "all" || (vc.st === "active" ? c.status === "active" : c.status !== "active")) && (!q || (c.name + " " + c.tags).toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
+  return list.map(c => `<div class="ci ${c.id === vc.sel ? "on" : ""} ${c.status !== "active" ? "off" : ""}" data-a="sel" data-id="${c.id}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name || "(unnamed)")}</span><span class="n">${c.cards.length}</span></div>`).join("") || '<div class="empty small">No customers match.</div>';
+}
+function vCustomers() {
+  if (!D.customers.length) return `<div class="card empty">No customers yet.${can() ? ' <button class="btn pri" data-a="add">+ Add customer</button> or import your rate sheets in Settings.' : ""}</div>`;
+  if (!D.customers.find(c => c.id === vc.sel)) vc.sel = (D.customers.filter(c => c.status === "active").sort((a, b) => a.name.localeCompare(b.name))[0] || D.customers[0]).id;
+  return `<div class="split"><div class="card listcol"><input class="inp" id="cq" placeholder="Search customers…" value="${esc(vc.q)}"><div class="seg" id="cst" style="align-self:flex-start">${[["active","Active"],["other","Inactive"],["all","All"]].map(x => `<button data-st="${x[0]}" class="${vc.st === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div>${can() ? '<button class="btn pri" data-a="add">+ Add customer</button>' : ""}<div class="clist" id="clist">${custListHtml()}</div></div><div id="cdet">${custHtml(D.customers.find(c => c.id === vc.sel))}</div></div>`;
+}
+function gridHtml(k, ed) {
+  const numish = v => /^[\s$]*[\d,.]+[\s$+]*$/.test(v);
+  let h = `<div class="tw nomax"><table class="grid2"><thead><tr>${k.cols.map((c, ci) => `<th>${ed ? `<input class="cell" data-hd="${k.id}|${ci}" value="${esc(c)}" placeholder="Column ${ci + 1}">` : `<div style="padding:6px 10px">${esc(c)}</div>`}</th>`).join("")}${ed ? `<th class="x">${""}</th>` : ""}</tr>${ed ? `<tr>${k.cols.map((c, ci) => `<th class="x" style="text-align:left;padding-left:6px"><button class="xb" data-a="delcol" data-card="${k.id}" data-c="${ci}" title="Delete this column">✕ col</button></th>`).join("")}<th class="x"></th></tr>` : ""}</thead><tbody>`;
+  k.rows.forEach((r, ri) => { h += "<tr>" + k.cols.map((c, ci) => ed ? `<td><input class="cell" data-cell="${k.id}|${ri}|${ci}" value="${esc(r[ci] || "")}"></td>` : `<td class="vw ${numish(r[ci] || "") ? "r" : ""}">${esc(r[ci] || "")}</td>`).join("") + (ed ? `<td class="x"><button class="xb" data-a="delrow" data-card="${k.id}" data-r="${ri}" title="Delete row">✕</button></td>` : "") + "</tr>"; });
+  if (!k.rows.length) h += `<tr><td class="vw muted" colspan="${k.cols.length + 1}">No rows yet.</td></tr>`;
+  return h + "</tbody></table></div>";
+}
+function cardHtml(c, k, i) {
+  const ed = can();
+  return `<div class="card rc" data-cardwrap="${k.id}"><div class="card-h">${ed ? `<input class="ttl" data-ct="${k.id}" value="${esc(k.title)}">` : `<h3 style="font-size:1rem">${esc(k.title)}</h3>`}<span class="tiny muted">${k.rows.length} rows${k.upd ? " · updated " + fmtD(k.upd) : ""}</span><span class="sp" style="flex:1"></span>
+    ${ed ? `<button class="btn sm ghost" data-a="up" data-card="${k.id}" ${i === 0 ? "disabled" : ""}>↑</button><button class="btn sm ghost" data-a="down" data-card="${k.id}" ${i === c.cards.length - 1 ? "disabled" : ""}>↓</button><button class="btn sm" data-a="dup" data-card="${k.id}">Duplicate</button><button class="btn sm danger" data-a="delcard" data-card="${k.id}">Delete</button>` : ""}</div>
+    ${gridHtml(k, ed)}${ed ? `<div class="tools"><button class="btn sm" data-a="addrow" data-card="${k.id}">+ Row</button><button class="btn sm" data-a="addcol" data-card="${k.id}">+ Column</button><span class="tiny muted">Tip: copy cells from Google Sheets and paste into any cell — they spread across the grid. Press Enter to drop to the next row.</span></div>` : ""}
+    ${ed ? `<input class="inp" style="width:100%;margin-top:10px" data-cn="${k.id}" placeholder="Note on this table (e.g. effective date, equipment basis, who agreed it)…" value="${esc(k.note || "")}">` : k.note ? `<div class="note" style="margin:10px 0 0">${esc(k.note)}</div>` : ""}</div>`;
+}
+function custHtml(c) {
+  if (!c) return ""; const ed = can(), r = reviewState(c), recs = LANES().filter(x => x.custId === c.id);
+  let h = `<div class="dhead"><div style="flex:1;min-width:260px">${ed ? `<input class="nameinp" data-f="name" value="${esc(c.name)}" placeholder="Customer name">` : `<h2>${esc(c.name)}</h2>`}
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><span class="pill ${c.status === "active" ? "ok" : ""}">${c.status}</span>${c.tags ? c.tags.split(",").map(t => `<span class="pill blue">${esc(t.trim())}</span>`).join("") : ""}<span class="pill ${r.cls}">${r.t}</span><span class="tiny muted">${c.cards.length} rate card${c.cards.length === 1 ? "" : "s"} · ${recs.length} lane rate${recs.length === 1 ? "" : "s"}${c.updated ? " · edited " + fmtD(c.updated) : ""}</span></div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-a="print">⎙ Print rate card</button><button class="btn" data-a="csv">⇩ CSV</button>${ed ? '<button class="btn danger" data-a="delcust">Delete customer</button>' : ""}</div></div>`;
+  if (ed) h += `<div class="card" style="margin-bottom:14px"><div class="grid g4" style="margin-bottom:0"><div><label class="l">Status</label><select class="sel" data-f="status" style="width:100%"><option value="active" ${c.status === "active" ? "selected" : ""}>Active</option><option value="inactive" ${c.status === "inactive" ? "selected" : ""}>Inactive</option><option value="prospect" ${c.status === "prospect" ? "selected" : ""}>Prospect</option></select></div>
+    <div><label class="l">Tags (comma separated — e.g. Contracted, Adhoc, LTL, Local)</label><input class="inp" style="width:100%" data-f="tags" value="${esc(c.tags)}"></div>
+    <div><label class="l">Rates last reviewed</label><div style="display:flex;gap:6px"><input type="date" class="inp" data-f="review" value="${esc(c.review || "")}" style="flex:1"><button class="btn sm" data-a="reviewed" title="Set to today">Today</button></div></div>
+    <div><label class="l">Contact</label><input class="inp" style="width:100%" data-f="contact" value="${esc(c.contact || "")}" placeholder="Name, email, phone"></div></div></div>`;
+  else if (c.contact) h += `<div class="note"><b>Contact:</b> ${esc(c.contact)}</div>`;
+  if (ed || c.notes) h += `<div class="card" style="margin-bottom:14px"><h3>Notes</h3><div class="sub">Internal only — not printed on the customer rate card</div>${ed ? `<textarea class="inp" rows="3" data-f="notes" placeholder="Anything worth remembering: how rates were agreed, fuel arrangements, who to speak to, renewal dates…">${esc(c.notes || "")}</textarea>` : `<div style="white-space:pre-wrap;font-size:.86rem">${esc(c.notes)}</div>`}</div>`;
+  h += c.cards.map((k, i) => cardHtml(c, k, i)).join("");
+  if (!c.cards.length) h += `<div class="card empty" style="margin-bottom:14px">No rates yet for this customer.</div>`;
+  if (ed) h += `<div class="card" style="margin-bottom:14px"><div class="tools" style="margin-top:0"><b style="font-size:.88rem">Add rates:</b><button class="btn sm pri" data-a="addcard" data-k="lane">+ Lane rate table</button><button class="btn sm" data-a="addcard" data-k="blank">+ Blank table</button><button class="btn sm" data-a="addcard" data-k="paste">Paste from Google Sheets…</button></div></div>`;
+  const mk = opportunities(LANES(), c.id).sort((a, b) => a.pct - b.pct);
+  if (mk.length) h += `<div class="card" style="margin-bottom:14px"><h3>Against the market</h3><div class="sub">This customer's hub-to-hub rates compared with the middle of every other customer on the same lane (needs 3+ others). Negative = cheaper than market.</div><div class="tw"><table class="t"><thead><tr><th>Lane</th><th>Vehicle</th><th class="l">Rate card</th><th>Their rate</th><th>Market median</th><th>Difference</th></tr></thead><tbody>${mk.map(o => `<tr><td>${o.lane.replace(">", "→")}</td><td>${o.veh}</td><td class="l nm">${esc(o.rec.card)}</td><td>${money(o.value)}</td><td>${money(o.median)}</td><td class="${o.pct <= -0.1 ? "lo" : o.pct >= 0.1 ? "hi" : ""}">${o.pct > 0 ? "+" : ""}${Math.round(o.pct * 100)}%</td></tr>`).join("")}</tbody></table></div></div>`;
+  h += `<div class="card"><h3>Terms &amp; conditions</h3><div class="sub">Printed on the customer rate card</div>${ed ? `<textarea class="inp" rows="${Math.max(4, c.terms.length + 1)}" data-f="terms" placeholder="One condition per line">${esc(c.terms.join("\n"))}</textarea><div class="tools"><button class="btn sm" data-a="stdterms">Replace with standard terms</button></div>` : c.terms.length ? `<ul class="ul terms">${c.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : '<div class="muted small">No terms recorded.</div>'}</div>`;
+  return h;
+}
+const cur = () => D.customers.find(c => c.id === vc.sel), cardOf = id => cur().cards.find(k => k.id === id);
+function redrawDet(focus) { $("#cdet").innerHTML = custHtml(cur()); $("#clist").innerHTML = custListHtml(); if (focus) { const el = $(`[data-cell="${focus}"]`); if (el) { el.focus(); el.select(); } } }
+function edited(k) { const c = cur(); c.updated = todayIso(); if (k) k.upd = todayIso(); markDirty(c.id); }
+function bCustomers() {
+  const mn = $("#main"); if (!D.customers.length) { mn.onclick = e => { if (e.target.dataset.a === "add") addCustomer(); }; return; }
+  mn.oninput = e => { const t = e.target, c = cur(); if (!c || !can()) return;
+    if (t.id === "cq") { vc.q = t.value; $("#clist").innerHTML = custListHtml(); return; }
+    if (t.dataset.cell) { const [id, r, ci] = t.dataset.cell.split("|"); const k = cardOf(id); k.rows[+r][+ci] = t.value; edited(k); }
+    else if (t.dataset.hd) { const [id, ci] = t.dataset.hd.split("|"); const k = cardOf(id); k.cols[+ci] = t.value; edited(k); }
+    else if (t.dataset.ct) { const k = cardOf(t.dataset.ct); k.title = t.value; edited(k); }
+    else if (t.dataset.cn) { const k = cardOf(t.dataset.cn); k.note = t.value; edited(k); }
+    else if (t.dataset.f) { const f = t.dataset.f; if (f === "terms") c.terms = t.value.split("\n").map(x => x.trim()).filter(Boolean); else c[f] = t.value; if (f !== "status" && f !== "review") { c.updated = todayIso(); markDirty(c.id); } }
+  };
+  mn.onchange = e => { const t = e.target, c = cur(); if (!c || !can() || !t.dataset.f) return; if (t.dataset.f === "status" || t.dataset.f === "review") { c[t.dataset.f] = t.value; c.updated = todayIso(); markDirty(c.id); redrawDet(); } else if (t.dataset.f === "name" || t.dataset.f === "tags") redrawDet(); };
+  mn.onpaste = e => { const t = e.target; if (!t.dataset.cell || !can()) return; const txt = e.clipboardData.getData("text"); if (!/[\t\n]/.test(txt.replace(/\n+$/, ""))) return; e.preventDefault();
+    const [id, r, ci] = t.dataset.cell.split("|"), k = cardOf(id), grid = parseTSV(txt); grid.forEach((row, i) => { while (k.rows.length <= +r + i) k.rows.push(k.cols.map(() => "")); row.forEach((v, j) => { while (k.cols.length <= +ci + j) { k.cols.push(""); k.rows.forEach(x => x.push("")); } k.rows[+r + i][+ci + j] = v.trim(); }); });
+    edited(k); redrawDet(id + "|" + r + "|" + ci); toast("Pasted " + grid.length + " row" + (grid.length > 1 ? "s" : "")); };
+  mn.onkeydown = e => { const t = e.target; if (e.key !== "Enter" || !t.dataset.cell) return; e.preventDefault(); const [id, r, ci] = t.dataset.cell.split("|"), k = cardOf(id);
+    if (+r + 1 >= k.rows.length) { k.rows.push(k.cols.map(() => "")); edited(k); } redrawDet(id + "|" + (+r + 1) + "|" + ci); };
+  mn.onclick = e => {
+    const st = e.target.closest("[data-st]"); if (st) { vc.st = st.dataset.st; render(); return; }
+    const t = e.target.closest("[data-a]"); if (!t) return; const a = t.dataset.a;
+    if (a === "sel") { vc.sel = t.dataset.id; redrawDet(); window.scrollTo(0, 0); return; }
+    if (a === "add") return addCustomer(); const c = cur(); if (!c) return;
+    if (a === "print") return printCust(c); if (a === "csv") return csvCust(c);
+    if (!can()) return; const k = t.dataset.card ? cardOf(t.dataset.card) : null, idx = k ? c.cards.indexOf(k) : -1;
+    if (a === "reviewed") { c.review = todayIso(); c.updated = todayIso(); markDirty(c.id); logit("Rates reviewed: " + c.name); return redrawDet(); }
+    if (a === "stdterms") { c.terms = D.settings.stdTerms.slice(); markDirty(c.id); return redrawDet(); }
+    if (a === "delcust") { if (!confirm("Delete " + c.name + " and all its rates? This cannot be undone once saved.")) return; D.customers = D.customers.filter(x => x !== c); logit("Deleted customer: " + c.name); markDirty(); vc.sel = null; return render(); }
+    if (a === "addcard") { const kind = t.dataset.k; if (kind === "paste") return pasteModal(c);
+      const nk = kind === "lane" ? {id:nid(), title:"Interstate rates", cols:["SENDER ZONE","RECEIVER ZONE","SEMI","B-DOUBLE"], rows:[["","","",""],["","","",""],["","","",""]], note:""} : {id:nid(), title:"New table", cols:["Item","Rate","Notes"], rows:[["","",""],["","",""]], note:""};
+      c.cards.push(nk); edited(nk); redrawDet(nk.id + "|0|0"); return; }
+    if (!k) return;
+    if (a === "addrow") { k.rows.push(k.cols.map(() => "")); edited(k); return redrawDet(k.id + "|" + (k.rows.length - 1) + "|0"); }
+    if (a === "addcol") { k.cols.push(""); k.rows.forEach(r => r.push("")); edited(k); return redrawDet(); }
+    if (a === "delrow") { k.rows.splice(+t.dataset.r, 1); edited(k); return redrawDet(); }
+    if (a === "delcol") { if (k.cols.length <= 1) return; k.cols.splice(+t.dataset.c, 1); k.rows.forEach(r => r.splice(+t.dataset.c, 1)); edited(k); return redrawDet(); }
+    if (a === "delcard") { if (!confirm("Delete the table “" + k.title + "”?")) return; c.cards.splice(idx, 1); logit("Deleted rate table “" + k.title + "” from " + c.name); edited(); return redrawDet(); }
+    if (a === "up" || a === "down") { const j = a === "up" ? idx - 1 : idx + 1; if (j < 0 || j >= c.cards.length) return; [c.cards[idx], c.cards[j]] = [c.cards[j], c.cards[idx]]; edited(); return redrawDet(); }
+    if (a === "dup") { const n = JSON.parse(JSON.stringify(k)); n.id = nid(); n.title += " (copy)"; c.cards.splice(idx + 1, 0, n); edited(n); return redrawDet(); }
+  };
+}
+function addCustomer() {
+  modal(`<h3>Add customer</h3><p class="muted small">Starts with your standard terms and conditions. You can paste a rate table straight from Google Sheets afterwards.</p>
+    <div style="margin-top:12px"><label class="l">Customer name</label><input class="inp" id="ac_n" style="width:100%" autofocus></div>
+    <div style="margin-top:10px"><label class="l">Start from</label><select class="sel" id="ac_t" style="width:100%"><option value="">A blank lane rate table (Sender, Receiver, Semi, B-Double)</option><option value="none">Nothing — I'll paste my own rates</option>${D.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">Copy the layout of ${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="err" id="ac_e"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="ac_x">Cancel</button><button class="btn pri" id="ac_go">Add customer</button></div>`, o => {
+    $("#ac_x", o).onclick = () => o.remove();
+    $("#ac_go", o).onclick = () => { const n = $("#ac_n", o).value.trim(); if (!n) return $("#ac_e", o).textContent = "Enter a name."; if (D.customers.some(c => c.name.toLowerCase() === n.toLowerCase())) return $("#ac_e", o).textContent = "That customer already exists.";
+      const t = $("#ac_t", o).value; let cards = t === "none" ? [] : [{id:nid(), title:"Interstate rates", cols:["SENDER ZONE","RECEIVER ZONE","SEMI","B-DOUBLE"], rows:[["","","",""],["","","",""],["","","",""]], note:""}];
+      if (t && t !== "none") { const src = D.customers.find(c => c.id === t); cards = src.cards.map(k => ({id:nid(), title:k.title, cols:k.cols.slice(), rows:[k.cols.map(() => "")], note:""})); }
+      const c = {id:nid(), name:n, status:"active", tags:"", contact:"", notes:"", terms:D.settings.stdTerms.slice(), review:"", updated:todayIso(), cards}; D.customers.push(c); logit("Added customer: " + n); markDirty(); vc.sel = c.id; vc.q = ""; vc.st = "active"; o.remove(); view = "customers"; render(); const first = $("[data-cell]"); if (first) first.focus(); };
+    setTimeout(() => $("#ac_n", o).focus(), 30); });
+}
+function pasteModal(c) {
+  modal(`<h3>Paste a rate table</h3><p class="muted small">In Google Sheets select the cells, copy (Ctrl/Cmd+C), then paste here.</p><textarea class="inp" id="pm_t" rows="10" style="margin-top:10px" placeholder="Paste here…"></textarea>
+    <div style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label class="chk" style="font-size:.84rem;display:flex;gap:6px;align-items:center"><input type="checkbox" id="pm_h" checked> First row is the column headings</label><input class="inp" id="pm_n" placeholder="Table name" style="flex:1;min-width:180px" value="Pasted rates"></div>
+    <div class="err" id="pm_e"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="pm_x">Cancel</button><button class="btn pri" id="pm_go">Add table</button></div>`, o => {
+    $("#pm_x", o).onclick = () => o.remove();
+    $("#pm_go", o).onclick = () => { const txt = $("#pm_t", o).value; if (!txt.trim()) return $("#pm_e", o).textContent = "Paste some cells first."; let g = txt.includes("\t") ? parseTSV(txt) : parseCSV(txt.replace(/\r/g, "")).filter(r => r.some(x => x.trim()));
+      const w = Math.max(...g.map(r => r.length)); g = g.map(r => { const x = r.map(v => v.trim()); while (x.length < w) x.push(""); return x; });
+      const hasH = $("#pm_h", o).checked, k = {id:nid(), title:$("#pm_n", o).value.trim() || "Pasted rates", cols:hasH ? g[0] : g[0].map((_, i) => "Column " + (i + 1)), rows:hasH ? g.slice(1) : g, note:""};
+      c.cards.push(k); edited(k); o.remove(); redrawDet(); toast("Table added — review it, then Save changes"); }; setTimeout(() => $("#pm_t", o).focus(), 30); });
+}
+function csvEsc(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type:type || "text/csv"})); a.download = name; a.click(); }
+function csvCust(c) { const L = [[c.name], []]; c.cards.forEach(k => { L.push([k.title]); L.push(k.cols); k.rows.forEach(r => L.push(r)); L.push([]); }); if (c.terms.length) { L.push(["Terms & Conditions"]); c.terms.forEach(t => L.push([t])); } download(c.name.replace(/[^A-Za-z0-9 ._-]/g, "") + " rates.csv", L.map(r => r.map(csvEsc).join(",")).join("\n")); }
+function printCust(c) {
+  const s = D.settings, tbl = k => `<table><thead><tr>${k.cols.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${k.rows.map(r => `<tr>${k.cols.map((_, i) => `<td>${esc(r[i] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(c.name)} — rate card</title><style>body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#191919;margin:28px 34px;font-size:12px}h1{font-size:20px;margin:0}h2{font-size:14px;margin:22px 0 6px}.hd{display:flex;justify-content:space-between;border-bottom:3px solid #257de0;padding-bottom:10px;margin-bottom:16px}.co{text-align:right;font-size:11px;color:#555;line-height:1.5}table{border-collapse:collapse;width:100%;margin-bottom:4px}th{background:#f0f3f8;text-align:left;border:1px solid #d5dae3;padding:5px 8px;font-size:11px}td{border:1px solid #d5dae3;padding:4px 8px}.n{font-size:11px;color:#555;margin:4px 0 0}ul{margin:6px 0 0 18px;padding:0}li{margin:3px 0}.f{margin-top:24px;font-size:10px;color:#777}@media print{body{margin:14mm}}</style></head><body>
+  <div class="hd"><div><h1>${esc(c.name)}</h1><div style="color:#555;margin-top:3px">Rate card · prepared ${fmtD(todayIso())}${c.review ? " · rates reviewed " + fmtD(c.review) : ""}</div></div><div class="co"><b style="font-size:13px;color:#191919">${esc(s.company)}</b><br>${esc(s.abn)}<br>${esc(s.address)}<br>${esc(s.email)} · ${esc(s.phone)}</div></div>
+  ${c.cards.map(k => `<h2>${esc(k.title)}</h2>${tbl(k)}${k.note ? `<div class="n">${esc(k.note)}</div>` : ""}`).join("")}
+  ${c.terms.length ? `<h2>Terms &amp; Conditions</h2><ul>${c.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}<div class="f">Rates are subject to the terms above and to change with notice.</div></body></html>`;
+  const f = document.createElement("iframe"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(f); f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 250);
+}
+
+/* ===================== Lane finder ===================== */
+const fin = {mode:"lanes", q:"", from:"", to:"", veh:"", cust:"", sk:"lane", sd:1};
+function vFinder() {
+  const recs = LANES(), zones = [...new Set(recs.flatMap(r => [r.from, r.to]))].sort((a, b) => (HUBS.includes(b) - HUBS.includes(a)) || a.localeCompare(b)).filter(z => recs.filter(r => r.from === z || r.to === z).length >= 2);
+  const opt = (arr, v, any) => `<option value="">${any}</option>` + arr.map(x => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+  let h = `<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div class="seg" id="fm"><button data-m="lanes" class="${fin.mode === "lanes" ? "on" : ""}">Lane rates</button><button data-m="all" class="${fin.mode === "all" ? "on" : ""}">Search everything</button></div>
+    ${fin.mode === "lanes" ? `<select class="sel" id="ff">${opt(zones, fin.from, "From: any")}</select><span class="muted">→</span><select class="sel" id="ft">${opt(zones, fin.to, "To: any")}</select><select class="sel" id="fv"><option value="">Any vehicle</option><option value="semi" ${fin.veh === "semi" ? "selected" : ""}>Semi</option><option value="bd" ${fin.veh === "bd" ? "selected" : ""}>B-Double</option></select><select class="sel" id="fc">${opt(D.customers.map(c => c.name).sort(), fin.cust, "All customers")}</select>` : ""}
+    <input class="inp" id="fq" placeholder="${fin.mode === "lanes" ? "Filter by customer, rate card or place…" : "Search every cell — a suburb, a rate, a note…"}" value="${esc(fin.q)}" style="flex:1;min-width:220px"></div></div><div id="fres">${finRes()}</div>`;
+  return h;
+}
+function finRes() {
+  const q = fin.q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (fin.mode === "all") {
+    if (!q.length) return '<div class="card empty">Type a word, rate or place to search every customer\'s tables.</div>';
+    let out = "", n = 0, cards = 0; D.customers.forEach(c => c.cards.forEach(k => { const rows = k.rows.filter(r => q.every(w => (c.name + " " + k.title + " " + r.join(" ")).toLowerCase().includes(w))); if (!rows.length) return; n += rows.length; if (cards++ >= 40) return;
+      out += `<div class="card" style="margin-bottom:12px"><div class="card-h" style="margin-bottom:6px"><b><a data-open="${c.id}" style="cursor:pointer">${esc(c.name)}</a></b><span class="muted small">${esc(k.title)}</span></div><div class="tw nomax"><table class="t"><thead><tr>${k.cols.map(x => `<th class="l">${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, 10).map(r => `<tr>${k.cols.map((_, i) => `<td class="txt">${esc(r[i] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > 10 ? `<div class="tiny muted" style="margin-top:6px">+${rows.length - 10} more rows in this table</div>` : ""}</div>`; }));
+    return `<div class="muted small" style="margin-bottom:8px">${n} matching row${n === 1 ? "" : "s"} in ${cards} table${cards === 1 ? "" : "s"}${cards > 40 ? " (showing first 40 tables)" : ""}</div>` + (out || '<div class="card empty">No matches.</div>');
+  }
+  let rs = LANES().filter(r => (!fin.from || r.from === fin.from) && (!fin.to || r.to === fin.to) && (!fin.cust || r.cust === fin.cust) && (!fin.veh || r[fin.veh] != null) && q.every(w => (r.cust + " " + r.card + " " + r.from + " " + r.to).toLowerCase().includes(w)));
+  const key = {lane:r => r.from + ">" + r.to, cust:r => r.cust.toLowerCase(), card:r => r.card.toLowerCase(), semi:r => r.semi ?? 1e9, bd:r => r.bd ?? 1e9}[fin.sk];
+  rs = rs.slice().sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * fin.sd || a.cust.localeCompare(b.cust); });
+  const stat = v => { const a = rs.map(r => r[v]).filter(x => x != null); return a.length ? `${money(Math.min(...a))} – ${money(Math.max(...a))} (median ${money(med(a))})` : "—"; };
+  const th = (k, t, l) => `<th class="sortable ${l ? "l" : ""} ${fin.sk === k ? (fin.sd > 0 ? "s-asc" : "s-desc") : ""}" data-sk="${k}">${t}</th>`;
+  const mS = med(rs.map(r => r.semi).filter(x => x != null)), mB = med(rs.map(r => r.bd).filter(x => x != null));
+  return `<div class="grid g3"><div class="tile"><div class="l">Matching lane rates</div><div class="v num">${rs.length}</div><div class="d">${new Set(rs.map(r => r.custId)).size} customers</div></div><div class="tile"><div class="l">Semi range</div><div class="v num" style="font-size:1.1rem">${stat("semi")}</div></div><div class="tile"><div class="l">B-Double range</div><div class="v num" style="font-size:1.1rem">${stat("bd")}</div></div></div>
+  <div class="card"><div class="tw"><table class="t"><thead><tr>${th("cust", "Customer", 1)}${th("card", "Rate card", 1)}${th("lane", "Lane", 1)}${th("semi", "Semi")}${th("bd", "B-Double")}<th class="l">Other rates</th></tr></thead><tbody>
+  ${rs.slice(0, 400).map(r => `<tr class="clk" data-open="${r.custId}"><td class="nm"><b>${esc(r.cust)}</b></td><td class="l nm muted">${esc(r.card)}</td><td class="l">${esc(r.from)} → ${esc(r.to)}</td><td class="${r.semi != null && mS && r.semi >= mS * 1.1 ? "hi" : r.semi != null && mS && r.semi <= mS * 0.9 ? "lo" : ""}">${r.semi != null ? money(r.semi) : "—"}</td><td class="${r.bd != null && mB && r.bd >= mB * 1.1 ? "hi" : r.bd != null && mB && r.bd <= mB * 0.9 ? "lo" : ""}">${r.bd != null ? money(r.bd) : "—"}</td><td class="l muted small">${r.other.map(o => esc(o.h) + " " + money(o.v)).join(" · ")}</td></tr>`).join("") || '<tr><td class="l muted" colspan="6">No lane rates match.</td></tr>'}</tbody></table></div>${rs.length > 400 ? '<div class="tiny muted" style="margin-top:6px">Showing the first 400 — narrow the search.</div>' : ""}<div class="tiny muted" style="margin-top:8px">Green = 10%+ above the median of what's shown, amber = 10%+ below. Click a row to open the customer.</div></div>`;
+}
+function bFinder() {
+  const mn = $("#main");
+  mn.oninput = e => { if (e.target.id === "fq") { fin.q = e.target.value; $("#fres").innerHTML = finRes(); } };
+  mn.onchange = e => { const m = {ff:"from", ft:"to", fv:"veh", fc:"cust"}[e.target.id]; if (m) { fin[m] = e.target.value; $("#fres").innerHTML = finRes(); } };
+  mn.onclick = e => { const o = e.target.closest("[data-open]"); if (o) return openCust(o.dataset.open); const m = e.target.closest("[data-m]"); if (m) { fin.mode = m.dataset.m; return render(); }
+    const s = e.target.closest("[data-sk]"); if (s) { fin.sd = fin.sk === s.dataset.sk ? -fin.sd : 1; fin.sk = s.dataset.sk; $("#fres").innerHTML = finRes(); } };
+}
+
+/* ===================== Compare lanes ===================== */
+const cmp = {lane:"MEL>SYD"};
+function laneStats() {
+  const recs = LANES(), m = {}; recs.forEach(r => { const k = laneKey(r); const o = m[k] = m[k] || {k, from:r.from, to:r.to, n:0, semi:[], bd:[], custs:new Set()}; o.n++; o.custs.add(r.custId); if (r.semi != null) o.semi.push(r.semi); if (r.bd != null) o.bd.push(r.bd); });
+  return Object.values(m).filter(o => (HUBS.includes(o.from) && HUBS.includes(o.to)) ? o.semi.length + o.bd.length : o.custs.size >= 3).sort((a, b) => (HUBS.includes(b.from) && HUBS.includes(b.to)) - (HUBS.includes(a.from) && HUBS.includes(a.to)) || b.custs.size - a.custs.size);
+}
+function vCompare() {
+  const ls = laneStats(); if (!ls.length) return '<div class="card empty">No lane rates to compare yet — add rates with Sender / Receiver zones and Semi / B-Double columns.</div>';
+  if (!ls.some(l => l.k === cmp.lane)) cmp.lane = ls[0].k;
+  const rg = a => a.length ? [money(Math.min(...a)), money(med(a)), money(Math.max(...a))] : ["—", "—", "—"];
+  let h = `<div class="card" style="margin-bottom:14px"><h3>Lane summary</h3><div class="sub">What every customer pays on each lane. Hub-to-hub lanes first. Click a lane for the detail.</div><div class="tw" style="max-height:360px"><table class="t"><thead><tr><th>Lane</th><th>Customers</th><th>Semi low</th><th>Semi median</th><th>Semi high</th><th>B-Double low</th><th>B-Double median</th><th>B-Double high</th></tr></thead><tbody>
+  ${ls.map(l => { const s = rg(l.semi), b = rg(l.bd); return `<tr class="clk" data-lane="${esc(l.k)}" style="${l.k === cmp.lane ? "background:var(--hover)" : ""}"><td><b>${esc(l.from)} → ${esc(l.to)}</b></td><td>${l.custs.size}</td><td>${s[0]}</td><td><b>${s[1]}</b></td><td>${s[2]}</td><td>${b[0]}</td><td><b>${b[1]}</b></td><td>${b[2]}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+  const [f, t] = cmp.lane.split(">"), recs = LANES().filter(r => r.from === f && r.to === t), out = outliers(recs.length ? LANES() : []).filter(o => o.lane === cmp.lane);
+  const bars = (v, cls) => { const rs = recs.filter(r => r[v] != null).sort((a, b) => a[v] - b[v]); if (!rs.length) return ""; const mx = Math.max(...rs.map(r => r[v])), m = med(rs.map(r => r[v]));
+    return `<div class="card"><h3>${VEH[v]} · ${esc(f)} → ${esc(t)}</h3><div class="sub">${rs.length} rate${rs.length > 1 ? "s" : ""} · low ${money(rs[0][v])} · median ${money(m)} · high ${money(rs[rs.length - 1][v])} · spread ${money(rs[rs.length - 1][v] - rs[0][v])}. The black marker is the median.</div><div class="bars">${rs.map(r => { const bad = out.some(o => o.rec === r && o.veh === VEH[v]); return `<div class="br"><div class="nm" title="${esc(r.cust + " — " + r.card)}"><a data-open="${r.custId}" style="cursor:pointer;color:inherit"><b>${esc(r.cust)}</b></a> <span class="muted tiny">${esc(r.card)}</span></div><div class="bt"><div class="bf ${bad ? "bad" : cls}" style="width:${r[v] / mx * 100}%"></div><div class="mk" style="left:${m / mx * 100}%"></div></div><div class="vl ${bad ? "bad" : ""}">${money(r[v])}${bad ? " ⚠" : ""}</div></div>`; }).join("")}</div></div>`; };
+  h += `<div class="grid g2">${bars("semi", "") || '<div class="card empty">No Semi rates on this lane.</div>'}${bars("bd", "b") || '<div class="card empty">No B-Double rates on this lane.</div>'}</div>`;
+  if (out.length) h += `<div class="note warn"><b>⚠ Check these rates:</b> ${out.map(o => `${esc(o.rec.cust)} ${o.veh} ${money(o.value)} (median ${money(o.median)})`).join("; ")}. They are far from every other customer on this lane — a typo or an out-of-date rate.</div>`;
+  return h;
+}
+function bCompare() { $("#main").onclick = e => { const o = e.target.closest("[data-open]"); if (o) return openCust(o.dataset.open); const l = e.target.closest("[data-lane]"); if (l) { cmp.lane = l.dataset.lane; render(); } }; }
+
+/* ===================== Users & account ===================== */
+const ROLE = {admin:"Master — can change everything", viewer:"Viewer — can see every rate, cannot change or save"};
+const tempPw = () => "Kubic-" + Array.from(rnd(6), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+function vUsers() {
+  let h = `<div class="card" style="margin-bottom:14px"><h3>My password</h3><div class="sub">Signed in as <b style="color:var(--ink)">${esc(me.u)}</b> · ${ROLE[me.role]}</div><div class="grid g3" style="margin-bottom:0"><div><label class="l">New password (10+ characters)</label><input class="inp" style="width:100%" type="password" id="mp1"></div><div><label class="l">Confirm</label><input class="inp" style="width:100%" type="password" id="mp2"></div><div style="align-self:end"><button class="btn" id="mpgo">Change password</button></div></div>
+    <div class="tools" style="margin-top:14px"><button class="btn" id="rcnew">Create a new recovery code</button><span class="muted small">${me.rwrap ? "You have a recovery code. A new one cancels it." : "You have no recovery code yet — create one so you can reset a forgotten password yourself."}</span></div></div>`;
+  if (can()) h += `<div class="card"><h3>Users</h3><div class="sub">A <b style="color:var(--ink)">Master</b> can add and edit customers, rates, notes and terms, and manage users. A <b style="color:var(--ink)">Viewer</b> can open every screen, search, compare and print rate cards, but cannot change or save anything.</div>
+    ${unsynced || !getTok() ? '<div class="note warn"><b>Other people cannot sign in yet.</b> Logins are only shared once the portal is saving to GitHub — the status at the top right must read “Saved to GitHub”. Add the GitHub token in Settings first.</div>' : ""}
+    <div class="tw nomax"><table class="t"><thead><tr><th>Name</th><th class="l">Username</th><th class="l">Access</th><th></th></tr></thead><tbody>${file.users.map(u => `<tr data-u="${esc(u.u)}"><td class="l"><b>${esc(u.name)}</b>${u.u === me.u ? ' <span class="pill">you</span>' : ""}${u.mustChange ? ' <span class="pill warn">temporary password — not signed in yet</span>' : ""}</td><td class="l">${esc(u.u)}</td><td class="l"><select class="sel" data-role ${u.u === me.u ? "disabled" : ""}>${["admin","viewer"].map(r => `<option value="${r}" ${u.role === r ? "selected" : ""}>${ROLE[r]}</option>`).join("")}</select></td><td>${u.u === me.u ? "" : '<button class="btn sm" data-reset>Reset password</button> <button class="btn sm danger" data-delu>Remove</button>'}</td></tr>`).join("")}</tbody></table></div>
+    <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px"><b>Add a user</b><div class="grid g4" style="margin:10px 0 0"><div><label class="l">Name</label><input class="inp" style="width:100%" id="nu_name" placeholder="e.g. Emma Smith"></div><div><label class="l">Username</label><input class="inp" style="width:100%" id="nu_user" autocapitalize="none" placeholder="e.g. emma"></div><div><label class="l">Access</label><select class="sel" style="width:100%" id="nu_role"><option value="viewer">${ROLE.viewer}</option><option value="admin">${ROLE.admin}</option></select></div><div><label class="l">Temporary password</label><input class="inp" style="width:100%" id="nu_pw"></div></div>
+    <div class="tools"><button class="btn pri" id="nu_go">Add user</button><span class="muted small">Send them the link, their username and the temporary password. They choose their own the first time they sign in.</span></div><div id="nu_done"></div></div></div>`;
+  return h;
+}
+function handover(name, u, pw) { const link = location.origin + location.pathname, txt = `Kubic Master Rate Portal\nLink: ${link}\nUsername: ${u}\nTemporary password: ${pw}\nYou will be asked to choose your own password the first time you sign in.`; const el = $("#nu_done"); if (!el) return;
+  el.innerHTML = `<div class="note" style="margin-top:14px"><b>Login ready for ${esc(name)}</b><pre style="margin:8px 0;white-space:pre-wrap;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--ink)">${esc(txt)}</pre><button class="btn sm" id="nu_copy">Copy these details</button> <span class="muted small">The temporary password is not shown again.</span></div>`;
+  $("#nu_copy").onclick = async () => { try { await navigator.clipboard.writeText(txt); toast("Copied"); } catch (e) { toast("Select the text and copy it by hand"); } }; }
+function bUsers() {
+  $("#mpgo").onclick = async () => { const p = $("#mp1").value; if (p.length < 10) return toast("Password must be at least 10 characters"); if (p !== $("#mp2").value) return toast("Passwords do not match"); await setPassword(me, p, false); await save("Password changed for " + me.u); };
+  $("#rcnew").onclick = async () => { const code = await makeRecovery(me); await save("Recovery code created for " + me.u); showCode(code); };
+  if (!can()) return; $("#nu_pw").value = tempPw();
+  $("#nu_go").onclick = async () => { const u = $("#nu_user").value.trim().toLowerCase(), n = $("#nu_name").value.trim(), pw = $("#nu_pw").value, role = $("#nu_role").value;
+    if (!u || !n) return toast("Enter a name and username"); if (!/^[a-z0-9._-]+$/.test(u)) return toast("Username can only use letters, numbers, dot, dash and underscore"); if (file.users.some(x => x.u === u)) return toast("That username is taken"); if (pw.length < 8) return toast("Temporary password is too short");
+    file.users.push(await makeUser(u, n, role, pw, keyRaw, true)); logit("User added: " + u + " (" + role + ")"); await save("User added: " + u); handover(n, u, pw); };
+  const mn = $("#main"); mn.onchange = async e => { if (!("role" in e.target.dataset)) return; const u = file.users.find(x => x.u === e.target.closest("tr").dataset.u); if (file.users.filter(x => x.role === "admin").length < 2 && u.role === "admin" && e.target.value !== "admin") { toast("There must be at least one master user"); return render(); } u.role = e.target.value; logit("Access changed: " + u.u + " → " + u.role); await save("Access changed for " + u.u); };
+  mn.onclick = async e => { const tr = e.target.closest("tr"); if (!tr || !tr.dataset.u) return; const u = file.users.find(x => x.u === tr.dataset.u);
+    if ("reset" in e.target.dataset) { const pw = tempPw(); await setPassword(u, pw, true); delete u.rwrap; delete u.rsalt; logit("Password reset: " + u.u); await save("Password reset for " + u.u); render(); handover(u.name, u.u, pw); }
+    if ("delu" in e.target.dataset) { if (!confirm("Remove " + u.name + "? They will no longer be able to sign in.")) return; file.users = file.users.filter(x => x !== u); logit("User removed: " + u.u); await save("User removed: " + u.u); render(); } };
+}
+
+/* ===================== Settings ===================== */
+let tokMsg = null;
+function vSettings() {
+  const s = D.settings, F = (k, l) => `<div><label class="l">${l}</label><input class="inp" style="width:100%" data-s="${k}" value="${esc(s[k])}"></div>`, ok = !unsynced && getTok();
+  return `<div class="card" style="margin-bottom:14px"><h3>Sharing through GitHub</h3><div class="sub">Everything is stored, encrypted, in one file in your GitHub repository, so only people with a login can read the rates. With a token saved in this browser, your saves go straight to GitHub and other users see them.</div>
+    <div class="grid g4"><div><label class="l">Owner</label><input class="inp" style="width:100%" data-r="owner" value="${esc(repo.owner)}"></div><div><label class="l">Repository</label><input class="inp" style="width:100%" data-r="repo" value="${esc(repo.repo)}"></div><div><label class="l">Branch</label><input class="inp" style="width:100%" data-r="branch" value="${esc(repo.branch)}"></div><div><label class="l">Data file</label><input class="inp" style="width:100%" data-r="path" value="${esc(repo.path)}"></div></div>
+    <label class="l">GitHub token (kept in this browser only — never saved in the shared file)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" type="password" id="tok" value="${esc(getTok())}" placeholder="github_pat_… or ghp_…" style="flex:1;min-width:260px" autocomplete="off"><button class="btn" id="toktest">Test and save token</button><span class="pill ${ok ? "ok" : "warn"}" style="align-self:center">${ok ? "Connected — saving to GitHub" : "Not connected"}</span></div>
+    ${tokMsg ? `<div class="note ${tokMsg.ok ? "" : "warn"}" style="margin-top:10px">${tokMsg.text}</div>` : ""}
+    <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--accent)">How to make a token</summary><div class="small muted" style="margin-top:8px;line-height:1.6">Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a>. Repository access: <b>Only select repositories</b> → ${esc(repo.repo)}. Permissions → Repository permissions → <b>Contents: Read and write</b>. Generate, copy, paste above and press Test. Only the master user needs a token — viewers just sign in.</div></details></div>
+  <div class="grid g2"><div class="card"><h3>Import from your rate sheets</h3><div class="sub">Choose the Google Sheets export (.txt / .csv with “## Sheet name:” sections). New customers are added; existing names are skipped unless you tick replace.</div><input type="file" id="imp" accept=".txt,.csv,text/*"><label class="chk" style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:.84rem"><input type="checkbox" id="imprep"> Replace customers that already exist (overwrites their rates)</label><div id="impres" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Back up &amp; export</h3><div class="sub">The data file is encrypted. For a copy you can open in Excel, export everything as CSV (keep it somewhere safe — it is not encrypted).</div><div class="tools" style="margin-top:0"><button class="btn" id="expall">⇩ All rates (CSV)</button><button class="btn" id="expenc">⇩ Encrypted data file</button></div></div></div>
+  <div class="card" style="margin-bottom:14px"><h3>Your company details &amp; standard terms</h3><div class="sub">Used on printed rate cards, and as the starting terms for each new customer.</div><div class="grid g3">${F("company", "Company")}${F("abn", "ABN")}${F("address", "Address")}${F("email", "Email")}${F("phone", "Phone")}<div><label class="l">Flag a review as overdue after (months)</label><input class="inp" style="width:100%" type="number" min="1" data-s="reviewMonths" value="${s.reviewMonths || 12}"></div></div>
+    <label class="l">Standard terms &amp; conditions (one per line)</label><textarea class="inp" rows="8" data-s="stdTerms">${esc((s.stdTerms || []).join("\n"))}</textarea></div>
+  <div class="card"><h3>Activity log</h3><div class="sub">Who changed what, newest first (last 400 entries)</div><div class="tw"><table class="t"><thead><tr><th class="l">When</th><th class="l">Who</th><th class="l">What</th></tr></thead><tbody>${(D.log || []).map(l => `<tr><td class="l">${new Date(l.t).toLocaleString("en-AU", {dateStyle:"medium", timeStyle:"short"})}</td><td class="l">${esc(l.by)}</td><td class="l" style="white-space:normal">${esc(l.msg)}</td></tr>`).join("") || '<tr><td class="l muted" colspan="3">Nothing yet.</td></tr>'}</tbody></table></div></div>`;
+}
+function bSettings() {
+  const mn = $("#main");
+  mn.onchange = e => { const t = e.target;
+    if (t.dataset.s) { const k = t.dataset.s; D.settings[k] = k === "stdTerms" ? t.value.split("\n").map(x => x.trim()).filter(Boolean) : k === "reviewMonths" ? (+t.value || 12) : t.value; markDirty(); }
+    else if (t.dataset.r) { repo[t.dataset.r] = t.value.trim(); localStorage.setItem("krp_repo", JSON.stringify(repo)); fileSha = null; toast("Data location updated for this browser"); } };
+  $("#toktest").onclick = async () => { const t = $("#tok").value.replace(/\s+/g, "");
+    if (!/^(github_pat_|ghp_|gho_|ghu_)[A-Za-z0-9_]{20,}$/.test(t)) { tokMsg = {ok:false, text:"That does not look like a complete GitHub token. It should start with <b>github_pat_</b> or <b>ghp_</b> and have no spaces."}; return render(); }
+    try { const r = await fetch(`https://api.github.com/repos/${repo.owner}/${repo.repo}`, {headers:{Authorization:"Bearer " + t, Accept:"application/vnd.github+json"}}); const j = await r.json().catch(() => ({}));
+      if (r.status === 401) tokMsg = {ok:false, text:"GitHub does not recognise this token — it was mis-copied, expired, or regenerated."};
+      else if (!r.ok) tokMsg = {ok:false, text:"This token cannot see <b>" + esc(repo.owner + "/" + repo.repo) + "</b> (GitHub said " + r.status + "). Edit the token so its repository access includes " + esc(repo.repo) + "."};
+      else if (j.permissions && !j.permissions.push) tokMsg = {ok:false, text:"The token can see the repository but not write to it. Set <b>Contents</b> to <b>Read and write</b>."};
+      else { localStorage.setItem("krp_tok", t); tokMsg = {ok:true, text:"Token works. Saving now…"}; render(); await save("Rate portal saved to GitHub"); tokMsg = unsynced ? {ok:false, text:"The token is valid but the save did not go through" + (saveErr && saveErr.gh ? " (" + esc(saveErr.gh) + ")" : "") + ". Check Contents is Read and write, then test again."} : {ok:true, text:"Connected — saved to GitHub."}; return render(); }
+    } catch (e) { tokMsg = {ok:false, text:"This browser could not reach GitHub. Check the internet connection or whether a firewall is blocking api.github.com."}; }
+    render(); };
+  $("#imp").onchange = async e => { const f = e.target.files[0]; if (!f) return; const cs = parseExport(await f.text()), rep = $("#imprep").checked; if (!cs.length) { $("#impres").innerHTML = '<span class="bad small">No “## Sheet name:” sections found in that file.</span>'; return; }
+    let added = 0, repl = 0, skipped = 0; cs.forEach(n => { const ex = D.customers.find(c => c.name.trim().toLowerCase() === n.name.trim().toLowerCase()); if (!ex) { n.terms = n.terms.length ? n.terms : []; D.customers.push(n); added++; } else if (rep) { Object.assign(ex, {cards:n.cards, terms:n.terms.length ? n.terms : ex.terms, notes:n.notes || ex.notes, updated:todayIso()}); repl++; } else skipped++; });
+    if (added + repl) { logit(`Imported rate sheets: ${added} added, ${repl} replaced, ${skipped} skipped`); markDirty(); } $("#impres").innerHTML = `<span class="${added + repl ? "good" : "muted"} small">${added} customers added, ${repl} replaced, ${skipped} skipped.${added + repl ? " Press <b>Save changes</b> to keep them." : " Nothing new to import."}</span>`; };
+  $("#expall").onclick = () => { const L = []; D.customers.forEach(c => c.cards.forEach(k => { L.push([c.name, k.title], ["", ""].concat(k.cols)); k.rows.forEach(r => L.push(["", ""].concat(r))); L.push([]); })); download("Kubic master rates " + todayIso() + ".csv", L.map(r => r.map(csvEsc).join(",")).join("\n")); };
+  $("#expenc").onclick = downloadFile;
+}
+boot();
+</script>
+</body>
+</html>
