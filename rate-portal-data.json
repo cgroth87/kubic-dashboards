@@ -1,0 +1,29 @@
+{
+ "v": 1,
+ "rev": 2,
+ "users": [
+  {
+   "u": "carl",
+   "name": "Carl Groth",
+   "role": "admin",
+   "salt": "kJC8AY1SR1VSePdfeY8RvQ==",
+   "iter": 250000,
+   "wrap": {
+    "iv": "OQSV7U+O5CORUzQx",
+    "ct": "fk1NTf3ziX8XYiroCu6XhD1IJc6Kj7eRidzsOAilvuYC/zmWUlPa54stWtuaO5Dr"
+   },
+   "mustChange": false,
+   "rsalt": "mQ7EOscc3No/ntpmIotA6g==",
+   "rwrap": {
+    "iv": "0sj59RW2gTNTaBzp",
+    "ct": "qhnyfyOtB3IWbk1LxWTT7bUEyimCcbAZnjt4Dtvxsu2LohdK0NuBpY+391QrImdE"
+   }
+  }
+ ],
+ "savedAt": "2026-12-10T23:42:25.393Z",
+ "savedBy": "Carl Groth",
+ "box": {
+  "iv": "oYbvLVGS8B8opac/",
+  "ct": "9B0bNNkeZ6KyyS3+r0XEtmNUTc8vBbx0FFrogff4ej6KzkRI3UYFPRHM7w4Oozvvwv1O6vHNt9AR+Qgd8OeIE3CMUbCfSB0q/42ARLEMWy3OD6ulCDkSwyqZCvi7AaCa4ZlkBuB6jOTnww5ybyi3qUIgUIypszLyayoRZsPNI+v9R3YbUCU52kzSapyWvt+5jnDUm41SFm42qjkDWZiWDUOBPHGKa0jPjzWsEqC9bktsP6ImS4O6XNli7YJoqzxv9xdTlAQtEf1OGtKRksc33uEDN23cyiQDnqDi4lJRYNIaslDEA0LUw4uXkdukLwKP08wSM7x9RQAAX7H6O45pbRSjXg/LP3KVIxmJaq+2zzJxOtF+scMPZtTie5XZHDwInWrvqlKOVjpccQB8BtZ3n9gPt2Nlphb8Sx84SJV269nvBiNFUTMPQ3PRa2bMtkoEViBidc7nMjey7/I+PetFvGjeI1UAaSW228XLzyG91TNbBCU1qbttWatQnY4jk3ibbTRuelHibLRrni4ZH2fov4mmhfPcBPTAttMDSUq1O31Ka13dIg7FFxm/FDxmyNpEq24ri3Kpc2etK7ChakVUmpT7TYwLxaKdxIxFQKUnQpmzJlCwBwtYa/IZccSN5LH+lW3bc36Ie9WXRrm8wRI3brVD2X7OlqrCyFjSktbi6UTjamz20fYqYAELl31U79Tz1mrnBoq8kKiZr/ZOpM4TYItR/ajMrqVu6eHpHLiE746Pvkj92aHKtsSob6E19JFtr4Tvj3Wo20dkfi0aNb6vv7IJ0mGCxg5kmin+8QO9jOnNzYXit57VS66yjcFXRy8Qaw8LTsx2FtgI62p0fs3nu5d+6t0Y66fSM2Fr1rJ1RO/wxxpu59mOM5sH15rguDrI9pDZ5QIzZOyGpDxWWLsYOi7Jy+DTPUtnhZu15/t+nwrjSMInqUSAdcsj9dafS+6/PeXW5Tj1qiLzCts2q0oDm9KIG/rxktY3yZUKacYER6+qjOqsVkLkH0tX1DBxsvjtHnsJZWS0Ew02H1u3rCsDX8bsvWpmbW7JbVLpi7Sp9kVHopjCOwCzuB40JU6bIAQ2kZft5u+UEE3l2Mh7qhqse7kbXecTXcwtef7Hfgb4qLmM0nPmY1DNct9nxFgAqity14dhkWTwi/kGtfSqdFn9qM82EUGC0DR6n4p4ybIxzDFaQgGwuIv02HZN2NiIpd2GQEsEoK08eFSAjNZ7ShUGM4SZRS5gJmwvPSJ+CsUVuRigPd20mAarbtqKvcPK5Av8tcs+ZlJxtA/sFq6ZQPHr5ko6cQUqGXsSOfUkhSb/XqZentXwu7alc0TQUq7Ba7dGJZD4jE2VGK6U56MuVDAHBkY="
+ }
+}
