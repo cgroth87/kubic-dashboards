@@ -264,7 +264,7 @@ function outliers(recs) {
 }
 /* ===================== Core ===================== */
 const DEFAULT_REPO = {owner:"cgroth87", repo:"kubic-dashboards", branch:"main", path:"rate-portal-data.json"};
-const PBKDF2_ITER = 250000, VER = "1.3";
+const PBKDF2_ITER = 250000, VER = "1.4";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -332,9 +332,10 @@ async function save(message) {
   if (touched.size) { const names = [...touched].map(id => (D.customers.concat(D.suppliers).find(c => c.id === id) || {}).name).filter(Boolean); if (names.length) logit("Edited " + names.slice(0, 4).join(", ") + (names.length > 4 ? " +" + (names.length - 4) + " more" : "")); touched.clear(); }
   file.rev = (file.rev || 0) + 1; file.savedAt = new Date().toISOString(); file.savedBy = me.name || me.u;
   file.box = await seal(await aesKey(keyRaw), enc.encode(JSON.stringify(D)));
-  localStorage.setItem("krp_file", JSON.stringify(file)); dirty = false;
+  let localOk = true; try { localStorage.setItem("krp_file", JSON.stringify(file)); } catch (e) { localOk = false; }
   const tok = getTok();
-  if (!tok) { unsynced = true; render(); toast("Saved in this browser only — add a GitHub token in Settings to share with other users"); return; }
+  if (!tok) { unsynced = true; dirty = !localOk; render(); toast(localOk ? "Saved in this browser only — connect GitHub in Settings so it is kept safely and shared" : "NOT saved — too big for this browser. Connect GitHub in Settings (Test and save token) to save"); return; }
+  dirty = false;
   try { if (!fileSha) { const cur = await fetchRemote(tok); if (cur.sha) fileSha = cur.sha; }
     await pushRemote(tok, message || ("Rate portal updated by " + file.savedBy)); unsynced = false; saveErr = null; toast("Saved to GitHub");
   } catch (e) { unsynced = true; saveErr = {status:e.status || 0, gh:e.gh || ""}; if (e.status === 409 || e.status === 422) localStorage.removeItem("krp_file");
