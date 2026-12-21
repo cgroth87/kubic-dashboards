@@ -21,7 +21,7 @@ a{color:var(--accent)}
 .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
 .side{background:var(--surface);border-right:1px solid var(--border);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}
-.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.logo{width:34px;height:34px;border-radius:9px;background:#f37021;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
 .brand b{display:block;font-size:.95rem;line-height:1.1}.brand span{font-size:.72rem;color:var(--ink-2)}
 .nav-h{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:14px 10px 4px}
 .nav-b{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink-2);font-size:.9rem}
@@ -264,7 +264,7 @@ function outliers(recs) {
 }
 /* ===================== Core ===================== */
 const DEFAULT_REPO = {owner:"cgroth87", repo:"kubic-dashboards", branch:"main", path:"rate-portal-data.json"};
-const PBKDF2_ITER = 250000, VER = "1.4";
+const PBKDF2_ITER = 250000, VER = "1.5";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
