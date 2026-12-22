@@ -539,7 +539,7 @@ const snapBase = () => { base = {sites:new Set(D.sites.map(s => s.id)), sheets:n
 const clearTouched = () => { touched.users.clear(); touched.usersGone.clear(); touched.sitesGone.clear(); touched.sheetsGone.clear(); touched.guidesGone.clear(); touched.token = false; };
 
 const emptyStop = () => ({siteId:"", company:"", title:"", suburb:"", address:"", contact:"", date:"", time:""});
-const emptyForm = () => ({pickups:[emptyStop()], deliveries:[emptyStop()], vehicle:"", carrier:"", rate:"", quantity:"", reference:"", instructions:STANDARD[1][1], highlight:true, compliance:false, schedule:false, noGuides:false, extraGuides:[]});
+const emptyForm = () => ({pickups:[emptyStop()], deliveries:[emptyStop()], vehicle:"", carrier:"", rate:"", quantity:"", reference:"", instructions:"", highlight:true, compliance:false, schedule:false, noGuides:false, extraGuides:[]});
 let F = emptyForm();            // the load sheet being built
 let formErr = "";
 let siteEdit = null;            // null | {id|null, ...fields}
@@ -803,10 +803,12 @@ function formatRate(raw) {
   if (!isNaN(n) && /^[$\d,.\s]+$/.test(t)) return "$" + n.toLocaleString("en-AU", {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}) + " + GST";
   return t;
 }
+// Fiorelli requirement: load photos on every collection out of Natures Organics.
+const withPhotoRule = (f, list) => f.pickups.some(s => /natures/i.test(`${s.company} ${s.title || ""} ${s.address}`)) && !list.includes(STANDARD[1][1]) ? [STANDARD[1][1], ...list] : list;
 function toJob(f, podOnly) {
   const stop = s => ({company:s.company.trim(), title:(s.title || "").trim() || undefined, suburb:s.suburb.trim(), address:s.address.trim(), contact:(s.contact || "").trim() || undefined, date:s.date, time:s.time.trim()});
   return {pickups:f.pickups.map(stop), deliveries:f.deliveries.map(stop), vehicle:f.vehicle.trim(), carrier:f.carrier.trim(), rate:formatRate(f.rate),
-    quantity:f.quantity.trim() || undefined, reference:f.reference.trim() || undefined, instructions:lines(f.instructions), highlight:!!f.highlight, podOnly:!!podOnly, checks:{compliance:!!f.compliance, schedule:!!f.schedule}, guides:f.noGuides || podOnly ? undefined : formGuides(f).map(g => g.id)};
+    quantity:f.quantity.trim() || undefined, reference:f.reference.trim() || undefined, instructions:withPhotoRule(f, lines(f.instructions)), highlight:!!f.highlight, podOnly:!!podOnly, checks:{compliance:!!f.compliance, schedule:!!f.schedule}, guides:f.noGuides || podOnly ? undefined : formGuides(f).map(g => g.id)};
 }
 function fromJob(job) {
   const stop = s => ({siteId:"", company:s.company || "", title:s.title || "", suburb:s.suburb || "", address:s.address || "", contact:s.contact || "", date:s.date || "", time:s.time || ""});
